@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  formatDistance,
+  formatDuration,
+  formatManeuver,
+  isOffRoute,
+  maneuverIcon,
+  nearestOnRoute,
+  pointAtDistance,
+  progressAlongRoute,
+  remainingAfter,
+  voicePrompt,
+} from "../www/js/nav.js";
+import { pickBestPlace } from "../www/js/geocode.js";
+import { buildRouteUrl, parseOsrmRoute } from "../www/js/routing.js";
+
+const dallas = { lat: 32.645, lon: -96.81, label: "Dallas, TX" };
+const amarillo = { lat: 35.2219, lon: -101.8313, label: "Amarillo, TX" };
+
+// Tiny eastbound route: three points, two driving steps, then arrive.
+const sampleRoute = {
+  distanceMeters: 2000,
+  durationSeconds: 200,
+  coordinates: [
+    { lat: 32.65, lon: -96.81 },
+    { lat: 32.65, lon: -96.80 },
+    { lat: 32.65, lon: -96.79 },
+  ],
+  steps: [
+    {
+      maneuverType: "depart",
+      modifier: "east",
+      street: "Main Street",
+      distanceMeters: 1000,
+      durationSeconds: 100,
+      instruction: "Head out on Main Street",
+      icon: "depart",
+    },
+    {
+      maneuverType: "turn",
+      modifier: "left",
+      street: "Oak Avenue",
+      distanceMeters: 1000,
+      durationSeconds: 100,
+      instruction: "Turn left onto Oak Avenue",
+      icon: "left",
+    },
+    {
+      maneuverType: "arrive",
+      modifier: "right",
+      street: "Oak Avenue",
+      distanceMeters: 0,
+      durationSeconds: 0,
+      instruction: "Arrive at destination",
+      icon: "arrive",
+    },
+  ],
+};
+
+const osrmFixture = {
+  code: "Ok",
+  routes: [
+    {
+      distance: 1609.344,
+      duration: 180,
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [-96.81, 32.645],
+          [-96.80, 32.645],
+        ],
+      },
+      legs: [
+        {
+          steps: [
+            {
+              distance: 1609.344,
+              duration: 180,
+              name: "Lyndon B Johnson Freeway",
+              ref: "I 635",
+              maneuver: {
+                type: "depart",
+                modifier: "right",
+                location: [-96.81, 32.645],
+                bearing_after: 90,
+              },
+            },
+            {
+              distance: 0,
+              duration: 0,
+              name: "Lyndon B Johnson Freeway",
+              maneuver: {
+                type: "arrive",
+                modifier: "right",
+                location: [-96.80, 32.645],
+                bearing_after: 90,
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+test("short hops are shown in feet, longer ones in miles", () => {
+  assert.equal(formatDistance(20), "70 ft");
+  assert.equal(formatDistance(160.9344), "0.1 mi");
+  assert.equal(formatDistance(1609.344), "1.0 mi");
+  assert.equal(formatDistance(16093.44), "10 mi");
+});
+
+test("drive time uses hours and minutes", () => {
+  assert.equal(formatDuration(90), "2 min");
+  assert.equal(formatDuration(3600), "1 hr");
+  assert.equal(formatDuration(5400), "1 hr 30 min");
+});
+
+test("maneuver text and icons cover the common OSRM turns", () => {
+  assert.equal(
+    formatManeuver({ maneuverType: "turn", modifier: "left", street: "Oak Avenue" }),
+    "Turn left onto Oak Avenue"
+  );
+  assert.equal(
+    formatManeuver({ maneuverType: "off ramp", modifier: "slight right", street: "I 40" }),
+    "Take the exit slight right onto I 40"
+  );
+  assert.equal(formatManeuver({ maneuverType: "arrive" }), "Arrive at destination");
+  assert.equal(maneuverIcon({ maneuverType: "turn", modifier: "right" }), "right");
+  assert.equal(maneuverIcon({ maneuverType: "roundabout" }), "roundabout");
+  assert.match(
+    voicePrompt({ maneuverType: "turn", modifier: "left", street: "Oak Avenue" }, 400),
+    /Oak Avenue/
+  );
+});
+
+test("OSRM JSON becomes a route the map can draw", () => {
+  const route = parseOsrmRoute(osrmFixture, dallas, amarillo);
+  assert.equal(route.provider, "osrm");
+  assert.equal(route.profile, "driving");
+  assert.equal(route.coordinates.length, 2);
+  assert.equal(route.coordinates[0].lat, 32.645);
+  assert.equal(route.coordinates[0].lon, -96.81);
+  assert.equal(route.steps.length, 2);
+  assert.match(route.steps[0].instruction, /Lyndon B Johnson Freeway/);
+  assert.match(route.disclaimer, /truck restrictions coming next/);
+});
+
+test("a missing OSRM route is a clear error", () => {
+  assert.throws(() => parseOsrmRoute({ code: "NoRoute", routes: [] }, dallas, amarillo), /No driving route/);
+});
+
+test("Dallas, TX prefers the city over a nearby school", () => {
+  const picked = pickBestPlace("Dallas, TX", [
+    {
+      label: "David W. Carter High School, Dallas, Texas",
+      lat: 32.64,
+      lon: -96.81,
+      kind: "school",
+      category: "amenity",
+      importance: 0.4,
+    },
+    {
+      label: "Dallas, Dallas County, Texas, United States",
+      lat: 32.7767,
+      lon: -96.797,
+      kind: "city",
+      category: "place",
+      importance: 0.7,
+    },
+  ]);
+  assert.match(picked.label, /^Dallas, Dallas County/);
+});
+
+test("the routing URL uses lon,lat order and the configured profile", () => {
+  const url = buildRouteUrl(dallas, amarillo);
+  assert.match(url, /router\.project-osrm\.org\/route\/v1\/driving\//);
+  assert.match(url, /-96\.81,32\.645;-101\.8313,35\.2219/);
+  assert.match(url, /steps=true/);
+});
+
+test("nearest point snaps to the route and reports distance off the line", () => {
+  const onLine = nearestOnRoute({ lat: 32.65, lon: -96.805 }, sampleRoute.coordinates);
+  assert.ok(onLine.distanceMeters < 5);
+  assert.ok(onLine.progressMeters > 400);
+  const off = nearestOnRoute({ lat: 32.66, lon: -96.805 }, sampleRoute.coordinates);
+  assert.ok(off.distanceMeters > 1000);
+  assert.equal(isOffRoute(off.distanceMeters, 80), true);
+  assert.equal(isOffRoute(onLine.distanceMeters, 80), false);
+});
+
+test("step progression walks from depart to the left turn to arrival", () => {
+  const start = progressAlongRoute(sampleRoute.coordinates[0], sampleRoute);
+  assert.equal(start.stepIndex, 0);
+  assert.equal(start.offRoute, false);
+  assert.ok(start.remainingMeters > 1900);
+
+  const mid = progressAlongRoute({ lat: 32.65, lon: -96.80 }, sampleRoute);
+  assert.equal(mid.stepIndex, 1);
+  assert.ok(mid.distanceToManeuver > 800);
+
+  const end = progressAlongRoute(sampleRoute.coordinates[2], sampleRoute);
+  assert.equal(end.arrived, true);
+  assert.ok(end.remainingMeters < 50);
+});
+
+test("remaining miles and ETA shrink as the driver moves along", () => {
+  const halfway = remainingAfter(sampleRoute, 1000);
+  assert.equal(Math.round(halfway.remainingMeters), 1000);
+  assert.equal(Math.round(halfway.remainingSeconds), 100);
+  const point = pointAtDistance(sampleRoute.coordinates, 1000);
+  assert.ok(Math.abs(point.lon - -96.80) < 0.002);
+});

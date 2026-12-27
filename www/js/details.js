@@ -13,18 +13,27 @@ const facts = document.querySelector("#details-facts");
 const emptyNote = document.querySelector("#details-empty");
 const google = document.querySelector("#details-google");
 const apple = document.querySelector("#details-apple");
+const navigateButton = document.querySelector("#details-navigate");
 const links = document.querySelector("#details-links");
 const closeButton = document.querySelector("#details-close");
 
 let onClose = () => {};
+let onNavigate = () => {};
+let currentPlace = null;
 
 closeButton.addEventListener("click", () => {
   hideDetails();
 });
 
-export function showDetails(place, closeHandler) {
+navigateButton.addEventListener("click", () => {
+  if (currentPlace) onNavigate(currentPlace);
+});
+
+export function showDetails(place, closeHandler, navigateHandler) {
   const info = formatPlace(place);
   onClose = closeHandler || (() => {});
+  onNavigate = navigateHandler || (() => {});
+  currentPlace = place;
   kicker.textContent = info.kicker;
   kicker.style.color = info.color;
   title.textContent = info.title;
@@ -56,8 +65,10 @@ export function showDetails(place, closeHandler) {
 export function hideDetails() {
   if (root.hidden) return;
   root.hidden = true;
+  currentPlace = null;
   onClose();
   onClose = () => {};
+  onNavigate = () => {};
 }
 
 export function detailsAreOpen() {

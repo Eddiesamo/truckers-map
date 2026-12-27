@@ -34,6 +34,97 @@ export function boundsToBbox(bounds) {
   };
 }
 
+// Route line, start/end pins, and the driver arrow. Kept on their
+// own layer so place dots can still be drawn and tapped.
+export function createRouteLayer(map) {
+  const group = L.layerGroup().addTo(map);
+  let line = null;
+  let driver = null;
+
+  function clear() {
+    group.clearLayers();
+    line = null;
+    driver = null;
+  }
+
+  function show(route) {
+    group.clearLayers();
+    driver = null;
+    const latlngs = route.coordinates.map((point) => [point.lat, point.lon]);
+    L.polyline(latlngs, {
+      color: "#142033",
+      weight: 10,
+      opacity: 0.35,
+      lineJoin: "round",
+    }).addTo(group);
+    line = L.polyline(latlngs, {
+      color: "#f0a202",
+      weight: 6,
+      opacity: 0.95,
+      lineJoin: "round",
+    }).addTo(group);
+    L.marker(latlngs[0], {
+      icon: endIcon("A", "#1f7a4d"),
+      keyboard: false,
+      zIndexOffset: 600,
+    }).addTo(group);
+    L.marker(latlngs[latlngs.length - 1], {
+      icon: endIcon("B", "#b42318"),
+      keyboard: false,
+      zIndexOffset: 600,
+    }).addTo(group);
+  }
+
+  function fit() {
+    if (!line) return;
+    map.fitBounds(line.getBounds(), {
+      paddingTopLeft: [48, 120],
+      paddingBottomRight: [48, 160],
+      maxZoom: 14,
+    });
+  }
+
+  function setDriver(lat, lon, heading) {
+    const rotation = Number.isFinite(heading) ? heading : 0;
+    if (!driver) {
+      driver = L.marker([lat, lon], {
+        icon: driverIcon(rotation),
+        keyboard: false,
+        zIndexOffset: 800,
+      }).addTo(group);
+      return;
+    }
+    driver.setLatLng([lat, lon]);
+    driver.setIcon(driverIcon(rotation));
+  }
+
+  function hideDriver() {
+    if (!driver) return;
+    group.removeLayer(driver);
+    driver = null;
+  }
+
+  return { show, fit, clear, setDriver, hideDriver };
+}
+
+function endIcon(letter, color) {
+  return L.divIcon({
+    className: "pin-wrap",
+    html: `<span class="route-end" style="background:${color}">${letter}</span>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+function driverIcon(heading) {
+  return L.divIcon({
+    className: "pin-wrap",
+    html: `<span class="driver-arrow" style="transform:rotate(${heading}deg)"></span>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
 export function renderMarkers(layer, places, selectedId, onSelect) {
   layer.clearLayers();
   const drawn = [];

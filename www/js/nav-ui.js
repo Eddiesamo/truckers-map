@@ -1,0 +1,530 @@
+// Route planner, turn list, and live / simulated navigation.
+// Routing stays in routing.js. Math stays in nav.js. This file
+// owns the buttons, the GPS watch, and the spoken prompts.
+
+import {
+  NAV_FOLLOW_ZOOM,
+  OFF_ROUTE_HITS,
+  OFF_ROUTE_METERS,
+  REROUTE_COOLDOWN_MS,
+  ROUTE_DISCLAIMER,
+  SIMULATE_SPEEDUP,
+  SIMULATE_TICK_MS,
+} from "./config.js";
+import {
+  formatDistance,
+  formatDuration,
+  formatEtaClock,
+  formatManeuver,
+  pointAtDistance,
+  progressAlongRoute,
+  routeLengthMeters,
+  voicePrompt,
+} from "./nav.js";
+import { pickBestPlace } from "./geocode.js";
+import { fetchRoute } from "./routing.js";
+
+const ICONS = {
+  depart: "↑",
+  arrive: "●",
+  left: "↰",
+  right: "↱",
+  "slight-left": "↖",
+  "slight-right": "↗",
+  straight: "↑",
+  uturn: "↩",
+  merge: "↗",
+  ramp: "↗",
+  "fork-left": "↖",
+  "fork-right": "↗",
+  roundabout: "↻",
+};
+
+export function createNavUi(options) {
+  const {
+    map,
+    routeLayer,
+    searchPlaces,
+    boundsToBbox,
+    hideDetails,
+    setStatus,
+  } = options;
+
+  const directionsButton = document.querySelector("#directions-btn");
+  const panel = document.querySelector("#route-panel");
+  const startInput = document.querySelector("#route-start");
+  const destInput = document.querySelector("#route-dest");
+  const startGpsButton = document.querySelector("#route-start-gps");
+  const planButton = document.querySelector("#route-plan");
+  const clearButton = document.querySelector("#route-clear");
+  const summary = document.querySelector("#route-summary");
+  const disclaimer = document.querySelector("#route-disclaimer");
+  const stepsToggle = document.querySelector("#route-steps-toggle");
+  const stepsList = document.querySelector("#route-steps");
+  const startNavButton = document.querySelector("#route-start-nav");
+  const simulateButton = document.querySelector("#route-simulate");
+  const routeError = document.querySelector("#route-error");
+  const banner = document.querySelector("#nav-banner");
+  const navIcon = document.querySelector("#nav-icon");
+  const navDistance = document.querySelector("#nav-distance");
+  const navInstruction = document.querySelector("#nav-instruction");
+  const navRemaining = document.querySelector("#nav-remaining");
+  const navEta = document.querySelector("#nav-eta");
+  const navBar = document.querySelector("#nav-bar");
+  const followButton = document.querySelector("#nav-follow");
+  const voiceButton = document.querySelector("#nav-voice");
+  const endButton = document.querySelector("#nav-end");
+  const topbar = document.querySelector(".topbar");
+  const bottombar = document.querySelector(".bottombar");
+
+  const state = {
+    start: null,
+    end: null,
+    route: null,
+    planning: false,
+    navigating: false,
+    simulating: false,
+    follow: true,
+    voice: loadVoice(),
+    watchId: null,
+    simTimer: null,
+    simProgress: 0,
+    offRouteHits: 0,
+    lastRerouteAt: 0,
+    spoken: new Set(),
+    lastFix: null,
+    planToken: 0,
+  };
+
+  disclaimer.textContent = ROUTE_DISCLAIMER;
+  paintVoice();
+  paintFollow();
+
+  directionsButton.addEventListener("click", () => {
+    hideDetails();
+    if (panel.hidden) openPlanner();
+    else closePlanner();
+  });
+  startGpsButton.addEventListener("click", () => {
+    useCurrentLocationAsStart();
+  });
+  planButton.addEventListener("click", () => {
+    planFromInputs();
+  });
+  for (const input of [startInput, destInput]) {
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        planFromInputs();
+      }
+    });
+  }
+  clearButton.addEventListener("click", () => {
+    clearRoute();
+  });
+  stepsToggle.addEventListener("click", () => {
+    const open = stepsList.hidden;
+    stepsList.hidden = !open;
+    stepsToggle.setAttribute("aria-expanded", String(open));
+    stepsToggle.textContent = open ? "Hide turns" : "Show turns";
+  });
+  startNavButton.addEventListener("click", () => startNavigation(false));
+  simulateButton.addEventListener("click", () => startNavigation(true));
+  followButton.addEventListener("click", () => {
+    state.follow = !state.follow;
+    paintFollow();
+    if (state.follow && state.lastFix) {
+      map.setView([state.lastFix.lat, state.lastFix.lon], Math.max(map.getZoom(), NAV_FOLLOW_ZOOM));
+    }
+  });
+  voiceButton.addEventListener("click", () => {
+    state.voice = !state.voice;
+    localStorage.setItem("truckers-map-voice", state.voice ? "1" : "0");
+    paintVoice();
+    if (!state.voice && window.speechSynthesis) window.speechSynthesis.cancel();
+  });
+  endButton.addEventListener("click", () => stopNavigation());
+
+  map.on("dragstart", () => {
+    if (state.navigating && state.follow) {
+      state.follow = false;
+      paintFollow();
+    }
+  });
+
+  function loadVoice() {
+    return localStorage.getItem("truckers-map-voice") === "1";
+  }
+
+  function paintVoice() {
+    voiceButton.setAttribute("aria-pressed", String(state.voice));
+    voiceButton.textContent = state.voice ? "Voice on" : "Voice off";
+  }
+
+  function paintFollow() {
+    followButton.setAttribute("aria-pressed", String(state.follow));
+    followButton.textContent = state.follow ? "Following" : "Recenter";
+  }
+
+  function openPlanner() {
+    panel.hidden = false;
+    document.body.classList.add("route-open");
+    directionsButton.setAttribute("aria-expanded", "true");
+    if (!startInput.value) startInput.value = "Current location";
+    if (!state.start) useCurrentLocationAsStart({ quiet: true });
+  }
+
+  function closePlanner() {
+    if (state.navigating) return;
+    panel.hidden = true;
+    document.body.classList.remove("route-open");
+    directionsButton.setAttribute("aria-expanded", "false");
+  }
+
+  function setRouteError(text) {
+    routeError.hidden = !text;
+    routeError.textContent = text || "";
+  }
+
+  async function useCurrentLocationAsStart({ quiet } = {}) {
+    startInput.value = "Current location";
+    if (!navigator.geolocation) {
+      if (!quiet) setRouteError("This browser cannot share a location. Type a start city.");
+      return null;
+    }
+    if (!quiet) setStatus("Finding your location…");
+    try {
+      const fix = await readPosition();
+      state.start = { lat: fix.lat, lon: fix.lon, label: "Current location" };
+      if (!quiet) setStatus("Start set to your location.");
+      return state.start;
+    } catch {
+      if (!quiet) setRouteError("Location is unavailable. Type a start city or address.");
+      return null;
+    }
+  }
+
+  function readPosition() {
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            lat: position.coords.latitude,
+            lon: position.coords.longitude,
+            heading: position.coords.heading,
+          });
+        },
+        reject,
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+      );
+    });
+  }
+
+  async function resolveEndpoint(text, current) {
+    const query = String(text || "").trim();
+    if (!query) return null;
+    if (/^current location$/i.test(query)) {
+      return current || useCurrentLocationAsStart();
+    }
+    if (current && current.label && current.label === query) return current;
+    const results = await searchPlaces(query, boundsToBbox(map.getBounds()));
+    const best = pickBestPlace(query, results);
+    if (!best) throw new Error(`No match for “${query}”. Try a city and state.`);
+    return { lat: best.lat, lon: best.lon, label: best.label };
+  }
+
+  async function planFromInputs() {
+    hideDetails();
+    setRouteError("");
+    state.planning = true;
+    planButton.disabled = true;
+    setStatus("Getting directions…");
+    try {
+      const start = await resolveEndpoint(startInput.value, state.start);
+      const end = await resolveEndpoint(destInput.value, state.end);
+      if (!start) throw new Error("Set a start: your location, or a city or address.");
+      if (!end) throw new Error("Set a destination: a city, an address, or Navigate here on a stop.");
+      state.start = start;
+      state.end = end;
+      startInput.value = start.label || startInput.value;
+      destInput.value = end.label || destInput.value;
+      await loadRoute(start, end);
+    } catch (error) {
+      setRouteError(error.message || "Could not get directions.");
+      setStatus(error.message || "Could not get directions.");
+    } finally {
+      state.planning = false;
+      planButton.disabled = false;
+    }
+  }
+
+  async function loadRoute(start, end) {
+    const token = ++state.planToken;
+    const route = await fetchRoute(start, end);
+    if (token !== state.planToken) return;
+    state.route = route;
+    routeLayer.show(route);
+    routeLayer.fit();
+    paintRoute(route);
+    setStatus(`${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`);
+  }
+
+  function paintRoute(route) {
+    summary.hidden = false;
+    summary.querySelector("#route-miles").textContent = formatDistance(route.distanceMeters);
+    summary.querySelector("#route-time").textContent = formatDuration(route.durationSeconds);
+    startNavButton.hidden = false;
+    simulateButton.hidden = false;
+    clearButton.hidden = false;
+    stepsToggle.hidden = false;
+    stepsList.replaceChildren();
+    for (const step of route.steps) {
+      const item = document.createElement("li");
+      const icon = document.createElement("span");
+      icon.className = "step-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = ICONS[step.icon] || "↑";
+      const text = document.createElement("span");
+      text.className = "step-text";
+      text.textContent = step.instruction;
+      const dist = document.createElement("span");
+      dist.className = "step-dist";
+      dist.textContent = step.maneuverType === "arrive" ? "" : formatDistance(step.distanceMeters);
+      item.append(icon, text, dist);
+      stepsList.appendChild(item);
+    }
+  }
+
+  function clearRoute() {
+    stopNavigation({ keepRoute: false });
+    state.route = null;
+    state.start = null;
+    state.end = null;
+    startInput.value = "Current location";
+    routeLayer.clear();
+    summary.hidden = true;
+    startNavButton.hidden = true;
+    simulateButton.hidden = true;
+    clearButton.hidden = true;
+    stepsToggle.hidden = true;
+    stepsList.hidden = true;
+    stepsList.replaceChildren();
+    destInput.value = "";
+    setRouteError("");
+    setStatus("Route cleared.");
+  }
+
+  async function navigateToPlace(place) {
+    hideDetails();
+    openPlanner();
+    const title = place.tags?.name || place.tags?.brand || place.tags?.operator || "Selected place";
+    state.end = { lat: place.lat, lon: place.lon, label: title };
+    destInput.value = title;
+    // Navigate here should start from the truck when GPS is available,
+    // even if an earlier A-to-B trip used a typed city.
+    const gps = await useCurrentLocationAsStart({ quiet: true });
+    if (!gps && !state.start) {
+      setRouteError("Turn on location, or type a start city, then Get directions.");
+      return;
+    }
+    if (gps) startInput.value = "Current location";
+    else startInput.value = state.start?.label || startInput.value || "Current location";
+    await planFromInputs();
+  }
+
+  async function startNavigation(simulate) {
+    if (!state.route) return;
+    hideDetails();
+    closePlannerForNav();
+    state.navigating = true;
+    state.simulating = simulate;
+    state.follow = true;
+    state.offRouteHits = 0;
+    state.spoken = new Set();
+    state.simProgress = 0;
+    document.body.classList.add("nav-mode");
+    banner.hidden = false;
+    navBar.hidden = false;
+    topbar.hidden = true;
+    bottombar.hidden = true;
+    paintFollow();
+    speak(simulate ? "Starting simulated navigation." : "Starting navigation.");
+
+    if (simulate) {
+      tickSimulation();
+      state.simTimer = setInterval(tickSimulation, SIMULATE_TICK_MS);
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setStatus("GPS is not available. Use Simulate to try navigation here.");
+      speak("GPS is not available. Use Simulate to try navigation.");
+      return;
+    }
+    state.watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        onFix({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          heading: position.coords.heading,
+        });
+      },
+      () => {
+        navInstruction.textContent = "Waiting for GPS. You can still use Simulate.";
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    );
+  }
+
+  function closePlannerForNav() {
+    panel.hidden = true;
+    document.body.classList.remove("route-open");
+    directionsButton.setAttribute("aria-expanded", "false");
+  }
+
+  function tickSimulation() {
+    if (!state.route) return;
+    const length = routeLengthMeters(state.route.coordinates) || state.route.distanceMeters;
+    const duration = Math.max(1, state.route.durationSeconds);
+    const metersPerSecond = (length / duration) * SIMULATE_SPEEDUP;
+    state.simProgress += metersPerSecond * (SIMULATE_TICK_MS / 1000);
+    const point = pointAtDistance(state.route.coordinates, state.simProgress);
+    if (!point) return;
+    onFix(point);
+    if (state.simProgress >= length) {
+      speak("You have arrived.");
+      stopSimulationClock();
+    }
+  }
+
+  function stopSimulationClock() {
+    if (state.simTimer) {
+      clearInterval(state.simTimer);
+      state.simTimer = null;
+    }
+  }
+
+  function onFix(fix) {
+    if (!state.navigating || !state.route) return;
+    state.lastFix = fix;
+    const heading = Number.isFinite(fix.heading) ? fix.heading : null;
+    const progress = progressAlongRoute(fix, state.route, { offRouteMeters: OFF_ROUTE_METERS });
+    const arrowHeading = heading ?? progress.heading;
+    const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
+    routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading);
+    if (state.follow) {
+      map.setView([drawAt.lat, drawAt.lon], Math.max(map.getZoom(), NAV_FOLLOW_ZOOM), { animate: true });
+    }
+    paintBanner(progress);
+    maybeSpeak(progress);
+    if (!state.simulating) maybeReroute(fix, progress);
+  }
+
+  function paintBanner(progress) {
+    const upcoming = progress.nextStep && progress.currentStep?.maneuverType !== "arrive"
+      ? progress.nextStep
+      : progress.currentStep;
+    const showStep = progress.currentStep?.maneuverType === "depart" && progress.distanceToManeuver > 30
+      ? progress.nextStep || progress.currentStep
+      : upcoming;
+    navIcon.textContent = ICONS[showStep?.icon] || "↑";
+    navDistance.textContent = progress.arrived ? "Arrived" : formatDistance(progress.distanceToManeuver);
+    navInstruction.textContent = progress.offRoute
+      ? "Off route — recalculating if you stay off the line."
+      : formatManeuver(showStep || {});
+    navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
+    navEta.textContent = `ETA ${formatEtaClock(progress.remainingSeconds)}`;
+  }
+
+  function maybeSpeak(progress) {
+    if (!state.voice) return;
+    const step = progress.nextStep || progress.currentStep;
+    if (!step) return;
+    const keyBase = `${progress.stepIndex}`;
+    const meters = progress.distanceToManeuver;
+    let bucket = "";
+    if (progress.arrived) bucket = "arrive";
+    else if (meters <= 80) bucket = "now";
+    else if (meters <= 400) bucket = "near";
+    else if (meters <= 900) bucket = "soon";
+    if (!bucket) return;
+    const key = `${keyBase}:${bucket}`;
+    if (state.spoken.has(key)) return;
+    state.spoken.add(key);
+    speak(progress.arrived ? "You have arrived." : voicePrompt(step, meters));
+  }
+
+  function speak(text) {
+    if (!state.voice || !window.speechSynthesis || !text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function maybeReroute(fix, progress) {
+    if (!progress.offRoute) {
+      state.offRouteHits = 0;
+      return;
+    }
+    state.offRouteHits += 1;
+    if (state.offRouteHits < OFF_ROUTE_HITS) return;
+    if (Date.now() - state.lastRerouteAt < REROUTE_COOLDOWN_MS) return;
+    if (!state.end) return;
+    state.lastRerouteAt = Date.now();
+    navInstruction.textContent = "Recalculating…";
+    speak("Recalculating.");
+    try {
+      const start = { lat: fix.lat, lon: fix.lon, label: "Current location" };
+      const route = await fetchRoute(start, state.end);
+      if (!state.navigating) return;
+      state.route = route;
+      state.start = start;
+      state.spoken = new Set();
+      state.offRouteHits = 0;
+      routeLayer.show(route);
+      routeLayer.setDriver(fix.lat, fix.lon, progress.heading);
+      paintRoute(route);
+    } catch {
+      navInstruction.textContent = "Could not recalculate. Stay with the last route.";
+    }
+  }
+
+  function stopNavigation({ keepRoute = true } = {}) {
+    stopSimulationClock();
+    if (state.watchId != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(state.watchId);
+    }
+    state.watchId = null;
+    state.navigating = false;
+    state.simulating = false;
+    document.body.classList.remove("nav-mode");
+    banner.hidden = true;
+    navBar.hidden = true;
+    topbar.hidden = false;
+    bottombar.hidden = false;
+    routeLayer.hideDriver();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (keepRoute && state.route) {
+      panel.hidden = false;
+      document.body.classList.add("route-open");
+      routeLayer.fit();
+    }
+  }
+
+  function isNavigating() {
+    return state.navigating;
+  }
+
+  function plannerIsOpen() {
+    return !panel.hidden;
+  }
+
+  return {
+    navigateToPlace,
+    isNavigating,
+    plannerIsOpen,
+    closePlanner,
+    openPlanner,
+  };
+}
