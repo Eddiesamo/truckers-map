@@ -342,6 +342,13 @@ export function progressAlongRoute(position, route, options = {}) {
   };
 }
 
+// Camera mode after the driver zooms during navigation.
+// Any zoom-out from the close follow level leaves follow so the
+// driver can look around, then tap Recenter.
+export function cameraModeForZoom(zoom, followZoom = 16) {
+  return Number(zoom) + 0.01 >= Number(followZoom) ? "close" : "free";
+}
+
 export function remainingAfter(route, progressMeters) {
   const total = route.distanceMeters || routeLengthMeters(route.coordinates);
   const remainingMeters = Math.max(0, total - Math.max(0, progressMeters));

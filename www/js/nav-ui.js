@@ -12,6 +12,7 @@ import {
   SIMULATE_TICK_MS,
 } from "./config.js";
 import {
+  cameraModeForZoom,
   formatDistance,
   formatDuration,
   formatEtaClock,
@@ -71,6 +72,7 @@ export function createNavUi(options) {
   const navRemaining = document.querySelector("#nav-remaining");
   const navEta = document.querySelector("#nav-eta");
   const navBar = document.querySelector("#nav-bar");
+  const overviewButton = document.querySelector("#nav-overview");
   const followButton = document.querySelector("#nav-follow");
   const voiceButton = document.querySelector("#nav-voice");
   const endButton = document.querySelector("#nav-end");
@@ -85,6 +87,9 @@ export function createNavUi(options) {
     navigating: false,
     simulating: false,
     follow: true,
+    camera: "close",
+    ignoreCamera: false,
+    cameraLockTimer: null,
     voice: loadVoice(),
     watchId: null,
     simTimer: null,
@@ -98,7 +103,7 @@ export function createNavUi(options) {
 
   disclaimer.textContent = ROUTE_DISCLAIMER;
   paintVoice();
-  paintFollow();
+  paintCamera();
 
   directionsButton.addEventListener("click", () => {
     hideDetails();
@@ -130,12 +135,12 @@ export function createNavUi(options) {
   });
   startNavButton.addEventListener("click", () => startNavigation(false));
   simulateButton.addEventListener("click", () => startNavigation(true));
+  overviewButton.addEventListener("click", () => {
+    if (state.camera === "overview") enterCloseView();
+    else enterOverview();
+  });
   followButton.addEventListener("click", () => {
-    state.follow = !state.follow;
-    paintFollow();
-    if (state.follow && state.lastFix) {
-      map.setView([state.lastFix.lat, state.lastFix.lon], Math.max(map.getZoom(), NAV_FOLLOW_ZOOM));
-    }
+    enterCloseView();
   });
   voiceButton.addEventListener("click", () => {
     state.voice = !state.voice;
@@ -146,10 +151,18 @@ export function createNavUi(options) {
   endButton.addEventListener("click", () => stopNavigation());
 
   map.on("dragstart", () => {
-    if (state.navigating && state.follow) {
-      state.follow = false;
-      paintFollow();
+    if (state.navigating && !state.ignoreCamera) enterFreeView();
+  });
+  map.on("zoomend", () => {
+    if (!state.navigating || state.ignoreCamera) return;
+    if (state.camera === "close" && cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
+      enterFreeView();
+    } else if (state.camera === "overview") {
+      enterFreeView();
     }
+  });
+  map.on("moveend", () => {
+    unlockCameraSoon();
   });
 
   function loadVoice() {
@@ -161,9 +174,57 @@ export function createNavUi(options) {
     voiceButton.textContent = state.voice ? "Voice on" : "Voice off";
   }
 
-  function paintFollow() {
-    followButton.setAttribute("aria-pressed", String(state.follow));
-    followButton.textContent = state.follow ? "Following" : "Recenter";
+  function paintCamera() {
+    const close = state.camera === "close";
+    overviewButton.setAttribute("aria-pressed", String(state.camera === "overview"));
+    followButton.setAttribute("aria-pressed", String(close));
+    followButton.textContent = close ? "Following" : "Recenter";
+  }
+
+  function driverLatLng() {
+    if (state.lastFix) return [state.lastFix.lat, state.lastFix.lon];
+    const start = state.route?.coordinates?.[0];
+    return start ? [start.lat, start.lon] : null;
+  }
+
+  function lockCamera() {
+    state.ignoreCamera = true;
+    clearTimeout(state.cameraLockTimer);
+    state.cameraLockTimer = setTimeout(() => {
+      state.ignoreCamera = false;
+    }, 700);
+  }
+
+  function unlockCameraSoon() {
+    clearTimeout(state.cameraLockTimer);
+    state.cameraLockTimer = setTimeout(() => {
+      state.ignoreCamera = false;
+    }, 80);
+  }
+
+  function enterCloseView() {
+    state.camera = "close";
+    state.follow = true;
+    paintCamera();
+    const at = driverLatLng();
+    if (!at) return;
+    lockCamera();
+    map.setView(at, NAV_FOLLOW_ZOOM, { animate: true });
+  }
+
+  function enterOverview() {
+    if (!state.route) return;
+    state.camera = "overview";
+    state.follow = false;
+    paintCamera();
+    lockCamera();
+    routeLayer.fit();
+  }
+
+  function enterFreeView() {
+    state.camera = "free";
+    state.follow = false;
+    paintCamera();
   }
 
   function openPlanner() {
@@ -339,6 +400,7 @@ export function createNavUi(options) {
     state.navigating = true;
     state.simulating = simulate;
     state.follow = true;
+    state.camera = "close";
     state.offRouteHits = 0;
     state.spoken = new Set();
     state.simProgress = 0;
@@ -347,7 +409,8 @@ export function createNavUi(options) {
     navBar.hidden = false;
     topbar.hidden = true;
     bottombar.hidden = true;
-    paintFollow();
+    paintCamera();
+    enterCloseView();
     speak(simulate ? "Starting simulated navigation." : "Starting navigation.");
 
     if (simulate) {
@@ -412,8 +475,14 @@ export function createNavUi(options) {
     const arrowHeading = heading ?? progress.heading;
     const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
     routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading);
-    if (state.follow) {
-      map.setView([drawAt.lat, drawAt.lon], Math.max(map.getZoom(), NAV_FOLLOW_ZOOM), { animate: true });
+    if (state.camera === "close") {
+      // If the driver already zoomed out, leave the wider view alone
+      // until they tap Recenter.
+      if (cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
+        enterFreeView();
+      } else {
+        map.setView([drawAt.lat, drawAt.lon], NAV_FOLLOW_ZOOM, { animate: false });
+      }
     }
     paintBanner(progress);
     maybeSpeak(progress);

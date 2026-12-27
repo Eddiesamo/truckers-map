@@ -483,10 +483,17 @@ input:focus-visible {
 #route-clear,
 #route-steps-toggle,
 #route-simulate,
+#nav-overview,
 #nav-follow,
 #nav-voice {
   background: #24344a;
   color: #fff;
+}
+
+#nav-overview[aria-pressed="true"],
+#nav-follow[aria-pressed="true"] {
+  background: var(--amber);
+  color: #1a1202;
 }
 
 #route-plan,
@@ -628,6 +635,7 @@ input:focus-visible {
   right: 12px;
   bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px;
   background: var(--bg-soft);
@@ -635,7 +643,7 @@ input:focus-visible {
   box-shadow: var(--shadow);
 }
 
-.nav-bar button { flex: 1; }
+.nav-bar button { flex: 1 1 calc(50% - 8px); }
 
 .route-end {
   display: grid;
@@ -714,8 +722,9 @@ body.nav-mode .details { display: none; }
   .nav-banner,
   .nav-bar {
     right: auto;
-    width: min(460px, 42vw);
+    width: min(520px, 46vw);
   }
+  .nav-bar button { flex: 1 1 calc(25% - 8px); }
   .bottombar {
     left: auto;
     width: min(560px, 46vw);
