@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+ios/
+android/
+.capacitor/
+*.log
+__pycache__/

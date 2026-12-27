@@ -1,0 +1,8 @@
+{
+  "appId": "com.truckersmap.app",
+  "appName": "Truckers Map",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
