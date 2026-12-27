@@ -92,7 +92,7 @@ export const OFF_ROUTE_HITS = 3;
 // driver is off-route.
 export const REROUTE_COOLDOWN_MS = 8000;
 
-// Live navigation follows the truck at this zoom.
+// Live navigation follows the truck at this close zoom.
 export const NAV_FOLLOW_ZOOM = 16;
 
 // Demo mode walks the route this many times faster than the

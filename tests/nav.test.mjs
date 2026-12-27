@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  cameraModeForZoom,
   formatDistance,
   formatDuration,
   formatManeuver,
@@ -204,6 +205,13 @@ test("step progression walks from depart to the left turn to arrival", () => {
   const end = progressAlongRoute(sampleRoute.coordinates[2], sampleRoute);
   assert.equal(end.arrived, true);
   assert.ok(end.remainingMeters < 50);
+});
+
+test("zooming out leaves close follow so Recenter can restore it", () => {
+  assert.equal(cameraModeForZoom(16, 16), "close");
+  assert.equal(cameraModeForZoom(15, 16), "free");
+  assert.equal(cameraModeForZoom(12, 16), "free");
+  assert.equal(cameraModeForZoom(6, 16), "free");
 });
 
 test("remaining miles and ETA shrink as the driver moves along", () => {
