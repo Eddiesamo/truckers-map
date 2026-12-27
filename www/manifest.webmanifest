@@ -1,7 +1,7 @@
 {
   "name": "Truckers Map",
   "short_name": "Truckers Map",
-  "description": "Find truck stops, diesel fuel, and truck parking.",
+  "description": "Find truck stops, diesel fuel, and truck parking, and get driving directions.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

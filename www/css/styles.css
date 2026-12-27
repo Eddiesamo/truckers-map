@@ -18,6 +18,10 @@
 
 * { box-sizing: border-box; }
 
+/* Author CSS like `.topbar { display: flex }` would otherwise keep
+   a hidden panel on screen. */
+[hidden] { display: none !important; }
+
 html, body {
   height: 100%;
   height: 100dvh;
@@ -64,6 +68,9 @@ button { cursor: pointer; }
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+
+/* Keep city-search matches above the directions panel. */
+.topbar { z-index: 860; }
 
 .topbar {
   top: calc(10px + env(safe-area-inset-top));
@@ -130,6 +137,11 @@ button { cursor: pointer; }
   color: #1a1202;
   font-weight: 700;
   font-size: 16px;
+}
+
+#directions-btn {
+  background: #24344a;
+  color: #fff;
 }
 
 #locate-btn {
@@ -329,16 +341,23 @@ button { cursor: pointer; }
 }
 
 .directions {
-  display: flex;
+  display: grid;
   gap: 8px;
   margin-top: 14px;
 }
 
-.directions a {
+.directions-apps {
+  display: flex;
+  gap: 8px;
+}
+
+.directions a,
+.directions button {
   flex: 1;
   min-height: var(--tap);
   display: grid;
   place-items: center;
+  border: 0;
   border-radius: 12px;
   background: var(--bg);
   color: #fff;
@@ -346,6 +365,11 @@ button { cursor: pointer; }
   text-decoration: none;
   text-align: center;
   padding: 8px;
+}
+
+#details-navigate {
+  background: var(--amber);
+  color: #1a1202;
 }
 
 .text-links {
@@ -401,6 +425,247 @@ input:focus-visible {
   outline-offset: 1px;
 }
 
+.route-panel {
+  position: absolute;
+  z-index: 820;
+  top: calc(86px + env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  max-height: min(62vh, 560px);
+  overflow: auto;
+  background: var(--bg-soft);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px;
+}
+
+.route-fields {
+  display: grid;
+  gap: 8px;
+}
+
+.route-fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.route-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.route-panel input {
+  width: 100%;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 12px;
+  padding: 0 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.route-panel button,
+.nav-bar button {
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 12px;
+  padding: 0 14px;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+#route-start-gps,
+#route-clear,
+#route-steps-toggle,
+#route-simulate,
+#nav-follow,
+#nav-voice {
+  background: #24344a;
+  color: #fff;
+}
+
+#route-plan,
+#route-start-nav,
+#nav-end {
+  background: var(--amber);
+  color: #1a1202;
+}
+
+.route-actions,
+.route-nav-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.route-actions button,
+.route-nav-actions button {
+  flex: 1;
+}
+
+.route-error {
+  margin: 8px 0 0;
+  color: #ffd0c8;
+  font-size: 14px;
+}
+
+.route-summary { margin-top: 10px; }
+
+.route-totals {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 22px;
+}
+
+.route-totals span { color: var(--muted); font-size: 16px; }
+
+.route-disclaimer {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#route-steps-toggle {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.route-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-steps li {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 15px;
+}
+
+.step-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #24344a;
+  font-size: 20px;
+}
+
+.step-dist {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nav-banner {
+  position: absolute;
+  z-index: 900;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  background: var(--bg-soft);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px;
+}
+
+.nav-maneuver {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.nav-icon {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--amber);
+  color: #1a1202;
+  font-size: 34px;
+  flex: 0 0 auto;
+}
+
+#nav-distance {
+  display: block;
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+#nav-instruction {
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.nav-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.nav-bar {
+  position: absolute;
+  z-index: 900;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.nav-bar button { flex: 1; }
+
+.route-end {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.driver-arrow {
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 2px auto 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 24px solid #1f6feb;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+body.nav-mode .leaflet-top.leaflet-right {
+  top: calc(132px + env(safe-area-inset-top));
+}
+
+body.nav-mode .details { display: none; }
+
 .leaflet-top.leaflet-right {
   top: calc(86px + env(safe-area-inset-top));
 }
@@ -426,17 +691,30 @@ input:focus-visible {
     padding: 6px 4px;
   }
   .leaflet-top.leaflet-right {
-    top: calc(136px + env(safe-area-inset-top));
+    top: calc(196px + env(safe-area-inset-top));
   }
   .details {
     bottom: calc(176px + env(safe-area-inset-bottom));
   }
+  .route-panel {
+    top: calc(196px + env(safe-area-inset-top));
+  }
+  #directions-btn { padding: 0 10px; }
+  #search-form { flex-wrap: wrap; }
+  #search-input { flex: 1 1 100%; }
+  body.route-open .leaflet-top.leaflet-right { display: none; }
 }
 
 @media (min-width: 900px) {
   .topbar {
     right: auto;
-    width: min(760px, calc(100% - 90px));
+    width: min(860px, calc(100% - 90px));
+  }
+  .route-panel,
+  .nav-banner,
+  .nav-bar {
+    right: auto;
+    width: min(460px, 42vw);
   }
   .bottombar {
     left: auto;

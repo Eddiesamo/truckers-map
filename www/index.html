@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#142033">
-  <meta name="description" content="Find truck stops, diesel fuel, and truck parking.">
+  <meta name="description" content="Find truck stops, diesel fuel, and truck parking, and get driving directions.">
   <title>Truckers Map</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png" sizes="32x32">
@@ -25,7 +25,7 @@
         <img src="./icons/icon-192.png" alt="" width="40" height="40">
         <div class="brand-text">
           <strong>Truckers Map</strong>
-          <span class="tagline">Stops, fuel, parking</span>
+          <span class="tagline">Stops, fuel, parking, directions</span>
         </div>
       </div>
 
@@ -33,6 +33,7 @@
         <label class="sr-only" for="search-input">Search for a city or address</label>
         <input id="search-input" type="search" placeholder="City or address" enterkeyhint="search" autocomplete="off" autocapitalize="words">
         <button type="submit">Search</button>
+        <button type="button" id="directions-btn" aria-expanded="false" aria-controls="route-panel">Directions</button>
         <button type="button" id="locate-btn" aria-label="Find my location">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"></circle>
@@ -44,6 +45,54 @@
       <ul id="search-results" hidden></ul>
     </header>
 
+    <section id="nav-banner" class="nav-banner" hidden aria-live="polite">
+      <div class="nav-maneuver">
+        <span id="nav-icon" class="nav-icon" aria-hidden="true">↑</span>
+        <div>
+          <strong id="nav-distance">—</strong>
+          <p id="nav-instruction">Starting navigation…</p>
+        </div>
+      </div>
+      <div class="nav-stats">
+        <span id="nav-remaining"></span>
+        <span id="nav-eta"></span>
+      </div>
+    </section>
+
+    <section id="route-panel" class="route-panel" hidden aria-label="Directions">
+      <div class="route-fields">
+        <label>
+          Start
+          <span class="route-input-row">
+            <input id="route-start" type="text" placeholder="Current location or city" autocomplete="off">
+            <button type="button" id="route-start-gps">GPS</button>
+          </span>
+        </label>
+        <label>
+          Destination
+          <input id="route-dest" type="text" placeholder="City, address, or a stop" autocomplete="off">
+        </label>
+      </div>
+      <div class="route-actions">
+        <button type="button" id="route-plan">Get directions</button>
+        <button type="button" id="route-clear" hidden>Clear</button>
+      </div>
+      <p id="route-error" class="route-error" hidden></p>
+      <div id="route-summary" class="route-summary" hidden>
+        <p class="route-totals">
+          <strong id="route-miles"></strong>
+          <span id="route-time"></span>
+        </p>
+        <p id="route-disclaimer" class="route-disclaimer"></p>
+        <div class="route-nav-actions">
+          <button type="button" id="route-start-nav" hidden>Start Navigation</button>
+          <button type="button" id="route-simulate" hidden>Simulate</button>
+        </div>
+        <button type="button" id="route-steps-toggle" hidden aria-expanded="false">Show turns</button>
+        <ol id="route-steps" class="route-steps" hidden></ol>
+      </div>
+    </section>
+
     <div class="bottombar">
       <!-- Buttons are created from CATEGORIES in www/js/categories.js -->
       <div class="layers" id="layer-toggles" role="group" aria-label="Place layers"></div>
@@ -51,6 +100,12 @@
         <p id="status" role="status">Loading map…</p>
         <button type="button" id="retry-btn" hidden>Try again</button>
       </div>
+    </div>
+
+    <div id="nav-bar" class="nav-bar" hidden>
+      <button type="button" id="nav-follow" aria-pressed="true">Following</button>
+      <button type="button" id="nav-voice" aria-pressed="false">Voice off</button>
+      <button type="button" id="nav-end">End Navigation</button>
     </div>
 
     <section id="details" class="details" hidden aria-label="Selected place">
@@ -63,8 +118,11 @@
         <ul id="details-facts" class="facts"></ul>
         <p id="details-empty" class="muted"></p>
         <div class="directions">
-          <a id="details-google" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>
-          <a id="details-apple" href="#" target="_blank" rel="noopener noreferrer">Apple Maps</a>
+          <button type="button" id="details-navigate">Navigate here</button>
+          <div class="directions-apps">
+            <a id="details-google" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>
+            <a id="details-apple" href="#" target="_blank" rel="noopener noreferrer">Apple Maps</a>
+          </div>
         </div>
         <div id="details-links" class="text-links"></div>
         <p class="source">From OpenStreetMap. Missing tags usually mean “not filled in,” not “this place doesn’t have it.”</p>

@@ -25,10 +25,10 @@ npx serve www
 
 The map opens on south Dallas, near the Pilot on Lancaster Road and the Love’s on I-20. Search for `Amarillo, TX` to jump to the truck stops along I-40. The first download for a new area can take several seconds — the status line at the bottom tells you what is happening.
 
-To check the tag logic without a browser:
+To check the tag logic and the navigation math without a browser:
 
 ```bash
-node --test tests/places.test.mjs
+node --test tests/places.test.mjs tests/nav.test.mjs
 ```
 
 ## How the project is laid out
@@ -47,12 +47,16 @@ node --test tests/places.test.mjs
 | `www/js/map.js` | The Leaflet map and the colored dots |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |
+| `www/js/routing.js` | Fetches a driving route. Swap this file (or the knobs in config.js) for truck routing later |
+| `www/js/nav.js` | Distance, turn text, step progress, and off-route math |
+| `www/js/nav-ui.js` | Directions panel, turn list, live GPS, Simulate, and voice |
 | `www/sw.js` | Saves the app shell on the phone so the page opens offline |
 | `www/manifest.webmanifest` | Name and icons for “Add to Home Screen” |
 | `www/icons/` | Home-screen icons. Regenerate them with `scripts/make-icons.py` |
 | `www/vendor/leaflet/` | The map library, stored in the project so it works offline |
 | `capacitor.config.json` | Settings for a later iOS/Android wrap. Not used by the website |
 | `tests/places.test.mjs` | Checks that the Dallas and I-40 tag examples are classified correctly |
+| `tests/nav.test.mjs` | Checks turn text, miles/ETA math, step progress, and off-route detection |
 
 ## Add a place category
 
@@ -97,9 +101,33 @@ Other easy edits:
 - **Truck Stops / Fuel / Parking** show or hide those dots. Your choices are remembered on this phone or computer.
 - **Search** jumps to a city or address. It searches when you press the button, not on every letter, because the free geocoder asks apps to be gentle.
 - **The target button** uses the phone’s location and zooms in.
-- **A dot** opens a card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), and links for directions in Google Maps and Apple Maps.
+- **A dot** opens a card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps.
+- **Directions** plans a drive from a start (your location, or a city/address) to a destination. **Navigate here** on a place card fills the destination for you.
 
 Below zoom 13, Fuel only shows stations someone tagged as diesel. Zoom in and Fuel shows every gas station. Many US stations sell diesel and never got that tag, so “no Diesel chip” does not mean “no diesel.”
+
+## Navigation
+
+This version can plan a drive and follow it turn by turn. It is a first navigation layer, not truck-legal routing.
+
+1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
+2. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
+3. **Get directions** draws the route, fits the map, and shows miles and drive time. **Show turns** opens the step list.
+4. **Start Navigation** uses live GPS: a top banner with the next turn, distance, remaining miles, and ETA; a driver arrow; Follow / Recenter; optional voice (the browser’s built-in speech). If you leave the line, the app asks for a new route from where you are.
+5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
+
+The route panel always says **Standard car route — truck restrictions coming next.** The public routing server does not know about low bridges, weight limits, hazmat, or designated truck routes. Do not treat this line as a truck-safe path.
+
+### Where to plug in truck routing later
+
+The map, turn list, and live navigation only read the route object from `www/js/routing.js` (`coordinates`, `steps`, miles, and time). They do not call the routing server themselves.
+
+- Change `OSRM_URL` and `ROUTING_PROFILE` in `www/js/config.js` if you stand up a truck-aware OSRM (or compatible) server.
+- Or replace `fetchRoute()` in `www/js/routing.js` with another provider that still returns that same object.
+
+Keep the honest disclaimer in the route panel until the new provider actually avoids truck restrictions.
+
+The public demo server is `https://router.project-osrm.org`. It is free, needs no API key, and is meant for light use. A busy app should host its own router.
 
 ## Install it on a phone
 
@@ -112,7 +140,7 @@ The installed icon uses `www/manifest.webmanifest` and the pictures in `www/icon
 
 `localhost` counts as a secure page, so you can try the install from a phone on the same Wi-Fi only if you serve the site over HTTPS. Plain `http://192.168.x.x` will load the map but iOS will not treat it as an installable app.
 
-When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v1` to `v2`). Phones drop the old saved files on the next visit.
+When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v2` to `v3`). Phones drop the old saved files on the next visit.
 
 ## Path to the App Store and Google Play
 
@@ -130,7 +158,7 @@ npx cap open android   # or: npx cap open ios
 
 `cap copy` copies `www` into the native projects. After you edit the website, run `npx cap copy` again. You do not run `npx cap init` — the config file is already here (`com.truckersmap.app`, app name Truckers Map).
 
-The location button uses the browser’s `navigator.geolocation` (see `www/js/app.js`). That works in the Capacitor web view, but the stores expect a permission prompt. When you are ready, add the official plugin and call it from that one button:
+The location button and live navigation use the browser’s `navigator.geolocation` (see `www/js/app.js` and `www/js/nav-ui.js`). That works in the Capacitor web view, but the stores expect a permission prompt. When you are ready, add the official plugin and call it from those location reads:
 
 ```bash
 npm install @capacitor/geolocation
@@ -142,7 +170,7 @@ iOS also needs a location usage sentence in the app’s Info.plist. The plugin�
 Two things to know before you ship to the stores:
 
 - The service worker is what makes the **browser** install work offline. A Capacitor build already has the files inside the app, so the map still opens with no signal either way.
-- Apple and Google will not accept an app that only points at `http://` tiles or data if you later lock the web view down. This version uses normal `https://` links for map tiles, Overpass, and search, which Capacitor allows. A busy public app should move off the shared tile servers (see the limits below).
+- Apple and Google will not accept an app that only points at `http://` tiles or data if you later lock the web view down. This version uses normal `https://` links for map tiles, Overpass, search, and routing, which Capacitor allows. A busy public app should move off the shared tile servers (see the limits below).
 
 ## Where the data comes from, and its limits
 
@@ -167,6 +195,7 @@ Limits to expect:
 - The place server’s North America copy updates about once a night. A stop added to OpenStreetMap today may not appear here until tomorrow.
 - If that server is down, the app tries the main public Overpass server and then shows “try again.” If the full fuel list fails, it still tries to show truck stops, tagged diesel, and parking.
 - There are no live fuel prices, no “spaces free right now,” and no accounts.
+- Directions are a standard car route from the public OSRM server. Low bridges, weight limits, hazmat, and truck routes are not applied yet.
 - The same tags work outside the US where people have used them. This version was only checked around Dallas and I-40.
 - The public map-tile servers are for light use. If this becomes a popular app, host your own tiles and, if traffic grows, your own Overpass instance. Nominatim’s public service is not for heavy autocomplete; this app searches once per button press.
 

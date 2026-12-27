@@ -51,6 +51,33 @@ export async function searchPlaces(query, bbox) {
       label: item.display_name || "Unnamed result",
       lat: Number(item.lat),
       lon: Number(item.lon),
+      kind: item.type || "",
+      category: item.category || item.class || "",
+      importance: Number(item.importance) || 0,
     }))
     .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+}
+
+// Route planning auto-picks one match. Prefer a city or town when
+// the driver typed a place name like "Dallas, TX", so a nearby
+// school or shop does not become the start of the trip.
+export function pickBestPlace(query, results) {
+  if (!results.length) return null;
+  const needle = String(query || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const ranked = [...results].sort((a, b) => scorePlace(needle, b) - scorePlace(needle, a));
+  return ranked[0];
+}
+
+function scorePlace(needle, result) {
+  let score = result.importance || 0;
+  const label = String(result.label || "").toLowerCase();
+  if (needle && label.startsWith(needle)) score += 3;
+  if (result.category === "place" || result.category === "boundary") score += 2;
+  if (["city", "town", "village", "administrative", "municipality"].includes(result.kind)) {
+    score += 2;
+  }
+  return score;
 }

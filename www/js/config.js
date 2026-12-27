@@ -57,6 +57,51 @@ export const OVERPASS_ENDPOINTS = [
 
 export const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 
+// Driving directions. This public OSRM server is free and needs no
+// API key. It returns a STANDARD CAR route: it does not know about
+// low bridges, weight limits, hazmat, or designated truck routes.
+//
+// To plug in truck routing later, keep the same fetchRoute() shape
+// in routing.js and change the knobs below (or swap the provider
+// inside routing.js). The map, turn list, and live navigation only
+// read that shape — they do not care which server built the line.
+//
+//   OSRM_URL          the routing server
+//   ROUTING_PROFILE   "driving" today; a truck server might use
+//                     "truck" or "hgv"
+//   ROUTING_PROVIDER  a short name stored on the route object
+export const ROUTING_PROVIDER = "osrm";
+export const OSRM_URL = "https://router.project-osrm.org";
+export const ROUTING_PROFILE = "driving";
+
+// Shown in the route panel so a driver does not treat this first
+// version as low-bridge-safe truck routing.
+export const ROUTE_DISCLAIMER =
+  "Standard car route — truck restrictions coming next.";
+
+// How far off the drawn line (meters) before a GPS fix counts as
+// off-route. About 260 feet: wide enough for a highway GPS wobble,
+// tight enough to notice a missed exit.
+export const OFF_ROUTE_METERS = 80;
+
+// Recalculate only after this many off-route fixes in a row, so one
+// bad GPS jump does not throw the route away.
+export const OFF_ROUTE_HITS = 3;
+
+// Do not ask the routing server more often than this while the
+// driver is off-route.
+export const REROUTE_COOLDOWN_MS = 8000;
+
+// Live navigation follows the truck at this zoom.
+export const NAV_FOLLOW_ZOOM = 16;
+
+// Demo mode walks the route this many times faster than the
+// estimated drive, so a long trip can be tried at a desk.
+export const SIMULATE_SPEEDUP = 12;
+
+// How often the simulator drops a fake GPS point.
+export const SIMULATE_TICK_MS = 250;
+
 export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 export const TILE_ATTRIBUTION =
