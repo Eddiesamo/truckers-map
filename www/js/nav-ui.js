@@ -256,9 +256,9 @@ export function createNavUi(options) {
     // finger on the map. Only a real zoom gesture should leave the
     // current camera mode.
     if (map.engine === "maplibre" && map.hadUserGesture && !map.hadUserGesture()) return;
-    if (state.camera === "close" && cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
-      enterFreeView();
-    } else if (state.camera === "overview") {
+    // A mouse wheel or zoom button should keep the zoom the driver
+    // chose. Follow would otherwise snap the cab camera straight back.
+    if (state.camera === "close" || state.camera === "overview") {
       enterFreeView();
     }
   });
