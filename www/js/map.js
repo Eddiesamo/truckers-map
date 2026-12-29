@@ -121,6 +121,9 @@ async function createMapLibreMap(element, view) {
   let ready = false;
   const pending = [];
   let lastUserGesture = 0;
+  let followTarget = null;
+  let followCurrent = null;
+  let followFrame = 0;
   function markUserGesture() {
     lastUserGesture = Date.now();
   }
@@ -186,7 +189,14 @@ async function createMapLibreMap(element, view) {
       const bounds = gl.getBounds();
       return wrapBounds(bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast());
     },
+    stopFollow() {
+      followTarget = null;
+      followCurrent = null;
+      if (followFrame) cancelAnimationFrame(followFrame);
+      followFrame = 0;
+    },
     setView(latlng, zoom, options = {}) {
+      api.stopFollow();
       const camera = {
         center: [latlng[1], latlng[0]],
         zoom: zoom ?? gl.getZoom(),
@@ -202,16 +212,18 @@ async function createMapLibreMap(element, view) {
     },
     setPov(lat, lon, heading, options = {}) {
       const height = element.clientHeight || 640;
-      const camera = {
-        center: [lon, lat],
-        zoom: NAV_POV_ZOOM,
-        pitch: NAV_POV_PITCH,
-        bearing: Number.isFinite(heading) ? heading : 0,
-        offset: [0, Math.round(height * 0.22)],
-      };
+      const camera = povCamera(lat, lon, heading, height);
       whenReady(() => {
-        if (options.animate === false) gl.jumpTo(camera);
-        else gl.easeTo({ ...camera, duration: 700 });
+        // Entering 3D POV eases so Overview → driving feels smooth.
+        // Follow ticks update a target; a short animation loop slides
+        // the map under the truck instead of jumping every GPS fix.
+        if (options.animate === false) {
+          followTarget = { lat, lon, heading: Number.isFinite(heading) ? heading : 0, height };
+          if (!followFrame) followFrame = requestAnimationFrame(tickFollow);
+        } else {
+          api.stopFollow();
+          gl.easeTo({ ...camera, duration: 700 });
+        }
       });
     },
     fitRoute(coordinates) {
@@ -219,6 +231,7 @@ async function createMapLibreMap(element, view) {
       whenReady(() => {
         const bounds = new maplibregl.LngLatBounds();
         for (const point of coordinates) bounds.extend([point.lon, point.lat]);
+        api.stopFollow();
         gl.fitBounds(bounds, {
           padding: { top: 150, bottom: 210, left: 56, right: 56 },
           maxZoom: 14,
@@ -253,6 +266,46 @@ async function createMapLibreMap(element, view) {
       return createGlHazardLayer(gl, whenReady);
     },
   };
+
+  function povCamera(lat, lon, heading, height) {
+    return {
+      center: [lon, lat],
+      zoom: NAV_POV_ZOOM,
+      pitch: NAV_POV_PITCH,
+      bearing: Number.isFinite(heading) ? heading : 0,
+      // Push the camera center down so the truck sits near the
+      // bottom-center, looking forward up the road.
+      offset: [0, Math.round(height * 0.28)],
+    };
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function lerpHeading(from, to, t) {
+    let delta = ((to - from + 540) % 360) - 180;
+    return (from + delta * t + 360) % 360;
+  }
+
+  function tickFollow() {
+    followFrame = 0;
+    if (!followTarget || !ready) return;
+    if (!followCurrent) followCurrent = { ...followTarget };
+    else {
+      followCurrent.lat = lerp(followCurrent.lat, followTarget.lat, 0.18);
+      followCurrent.lon = lerp(followCurrent.lon, followTarget.lon, 0.18);
+      followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, 0.16);
+      followCurrent.height = followTarget.height;
+    }
+    gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height));
+    const moved =
+      Math.abs(followCurrent.lat - followTarget.lat) > 1e-7 ||
+      Math.abs(followCurrent.lon - followTarget.lon) > 1e-7 ||
+      Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180) > 0.4;
+    if (moved) followFrame = requestAnimationFrame(tickFollow);
+  }
+
   return api;
 }
 
@@ -502,7 +555,7 @@ function createGlRouteLayer(gl, whenReady, api) {
         if (!driver) {
           const el = document.createElement("div");
           el.className = "driver-marker";
-          el.innerHTML = `<span class="driver-arrow"></span>`;
+          el.innerHTML = truckMarkup();
           driver = new maplibregl.Marker({
             element: el,
             anchor: "center",
@@ -522,6 +575,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       if (!driver) return;
       driver.remove();
       driver = null;
+      api.stopFollow();
     },
   };
 }
@@ -843,11 +897,34 @@ function endIcon(letter, color) {
   });
 }
 
+function truckMarkup() {
+  // Top-down semi: cab at the top of the SVG, trailer behind it.
+  // Heading 0 means the truck is pointing up the screen.
+  return `<span class="truck-icon" aria-hidden="true">
+    <svg viewBox="0 0 64 128" width="34" height="68">
+      <rect x="18" y="46" width="28" height="72" rx="3" fill="#d5dde6" stroke="#1a222b" stroke-width="2"></rect>
+      <rect x="21" y="52" width="22" height="7" rx="1" fill="#8b9aab"></rect>
+      <rect x="21" y="104" width="22" height="8" rx="1" fill="#8b9aab"></rect>
+      <rect x="16" y="8" width="32" height="36" rx="5" fill="#1d4ed8" stroke="#0b1a2b" stroke-width="2"></rect>
+      <rect x="20" y="13" width="24" height="11" rx="2" fill="#93c5fd"></rect>
+      <rect x="22" y="28" width="20" height="10" rx="2" fill="#1e3a8a"></rect>
+      <rect x="12" y="18" width="5" height="10" rx="1" fill="#111827"></rect>
+      <rect x="47" y="18" width="5" height="10" rx="1" fill="#111827"></rect>
+      <rect x="12" y="54" width="5" height="12" rx="1" fill="#111827"></rect>
+      <rect x="47" y="54" width="5" height="12" rx="1" fill="#111827"></rect>
+      <rect x="12" y="98" width="5" height="12" rx="1" fill="#111827"></rect>
+      <rect x="47" y="98" width="5" height="12" rx="1" fill="#111827"></rect>
+      <circle cx="23" cy="11" r="2.1" fill="#f8fafc"></circle>
+      <circle cx="41" cy="11" r="2.1" fill="#f8fafc"></circle>
+    </svg>
+  </span>`;
+}
+
 function driverIcon(heading) {
   return L.divIcon({
     className: "pin-wrap",
-    html: `<span class="driver-arrow" style="transform:rotate(${heading}deg)"></span>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
+    html: `<span style="display:block;transform:rotate(${heading}deg)">${truckMarkup()}</span>`,
+    iconSize: [40, 76],
+    iconAnchor: [20, 38],
   });
 }

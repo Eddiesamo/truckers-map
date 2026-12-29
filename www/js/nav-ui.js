@@ -18,6 +18,7 @@ import {
   formatEtaClock,
   formatManeuver,
   formatSpeedMph,
+  nextTravelHeading,
   pointAtDistance,
   progressAlongRoute,
   routeCruiseMps,
@@ -110,6 +111,8 @@ export function createNavUi(options) {
     spoken: new Set(),
     lastFix: null,
     lastSpeedFix: null,
+    headingFix: null,
+    travelHeading: null,
     planToken: 0,
   };
 
@@ -231,7 +234,7 @@ export function createNavUi(options) {
     const at = driverLatLng();
     if (!at) return;
     lockCamera();
-    const heading = state.lastFix?.heading ?? 0;
+    const heading = state.travelHeading ?? state.lastFix?.heading ?? 0;
     if (map.setPov) map.setPov(at[0], at[1], heading, { animate: true });
     else map.setView(at, NAV_FOLLOW_ZOOM, { animate: true });
   }
@@ -242,6 +245,7 @@ export function createNavUi(options) {
     state.follow = false;
     paintCamera();
     lockCamera();
+    map.stopFollow?.();
     routeLayer.fit();
   }
 
@@ -249,6 +253,7 @@ export function createNavUi(options) {
     state.camera = "free";
     state.follow = false;
     paintCamera();
+    map.stopFollow?.();
   }
 
   function openPlanner() {
@@ -428,6 +433,8 @@ export function createNavUi(options) {
     state.offRouteHits = 0;
     state.spoken = new Set();
     state.simProgress = 0;
+    state.headingFix = null;
+    state.travelHeading = null;
     document.body.classList.add("nav-mode");
     banner.hidden = false;
     navBar.hidden = false;
@@ -503,9 +510,24 @@ export function createNavUi(options) {
   function onFix(fix) {
     if (!state.navigating || !state.route) return;
     state.lastFix = fix;
-    const heading = Number.isFinite(fix.heading) ? fix.heading : null;
     const progress = progressAlongRoute(fix, state.route, { offRouteMeters: OFF_ROUTE_METERS });
-    const arrowHeading = heading ?? progress.heading;
+    // Prefer GPS heading, then movement, then the route bearing.
+    // nextTravelHeading freezes the cab when the truck is stopped.
+    const travel = nextTravelHeading(state.headingFix, {
+      lat: fix.lat,
+      lon: fix.lon,
+      heading: Number.isFinite(fix.heading) ? fix.heading : progress.heading,
+      speedMps: Number.isFinite(fix.speedMps) ? fix.speedMps : undefined,
+      time: fix.time || Date.now(),
+    });
+    state.travelHeading = travel.heading;
+    state.headingFix = {
+      lat: fix.lat,
+      lon: fix.lon,
+      heading: travel.heading,
+      time: fix.time || Date.now(),
+    };
+    const arrowHeading = travel.heading;
     const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
     const pov = state.camera === "close" && map.supports3d;
     routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading, { pov });
@@ -630,6 +652,9 @@ export function createNavUi(options) {
     topbar.hidden = false;
     bottombar.hidden = false;
     routeLayer.hideDriver();
+    map.stopFollow?.();
+    state.headingFix = null;
+    state.travelHeading = null;
     if (map.setView && state.lastFix) {
       map.setView([state.lastFix.lat, state.lastFix.lon], Math.max(map.getZoom(), 13), {
         animate: true,

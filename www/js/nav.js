@@ -186,7 +186,7 @@ function fromLocalMeters(origin, x, y) {
   };
 }
 
-function bearingDegrees(a, b) {
+export function bearingDegrees(a, b) {
   const lat1 = (a.lat * Math.PI) / 180;
   const lat2 = (b.lat * Math.PI) / 180;
   const dLon = ((b.lon - a.lon) * Math.PI) / 180;
@@ -195,6 +195,62 @@ function bearingDegrees(a, b) {
     Math.cos(lat1) * Math.sin(lat2) -
     Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+export function normalizeHeading(degrees) {
+  const value = Number(degrees);
+  if (!Number.isFinite(value)) return 0;
+  return ((value % 360) + 360) % 360;
+}
+
+// Shortest turn from one heading to another, in degrees.
+// Positive is clockwise.
+export function headingDelta(from, to) {
+  let delta = normalizeHeading(to) - normalizeHeading(from);
+  if (delta > 180) delta -= 360;
+  if (delta < -180) delta += 360;
+  return delta;
+}
+
+// About 2.5 mph. Below this, GPS heading jitters and the truck
+// should keep pointing the way it was last moving.
+export const STOPPED_SPEED_MPS = 1.1;
+
+export function isStopped(speedMps, previousFix, currentFix) {
+  if (Number.isFinite(speedMps) && speedMps >= 0) return speedMps < STOPPED_SPEED_MPS;
+  if (!previousFix || !currentFix) return false;
+  const seconds = (Number(currentFix.time) - Number(previousFix.time)) / 1000;
+  if (!(seconds > 0.2)) return false;
+  return metersBetween(previousFix, currentFix) / seconds < STOPPED_SPEED_MPS;
+}
+
+// Pick a stable travel heading for the truck and the follow camera.
+// GPS heading wins while moving. If the phone does not report heading,
+// use the direction from the last fix to this one. When stopped, keep
+// the last good heading so the cab does not spin in the parking lot.
+export function nextTravelHeading(previous, fix, options = {}) {
+  const lastHeading = Number.isFinite(previous?.heading) ? previous.heading : null;
+  const speedMps = Number.isFinite(fix?.speedMps) ? fix.speedMps : options.speedMps;
+  if (isStopped(speedMps, previous, fix) && lastHeading != null) {
+    return { heading: lastHeading, frozen: true };
+  }
+
+  let raw = null;
+  if (Number.isFinite(fix?.heading) && fix.heading >= 0) raw = fix.heading;
+  else if (previous && fix && metersBetween(previous, fix) >= 3) raw = bearingDegrees(previous, fix);
+  else if (lastHeading != null) raw = lastHeading;
+  else raw = 0;
+
+  if (lastHeading == null) return { heading: normalizeHeading(raw), frozen: false };
+
+  const delta = headingDelta(lastHeading, raw);
+  // Ignore tiny GPS wobble. Cap each step so a noisy jump cannot
+  // snap the camera around.
+  if (Math.abs(delta) < 2.5) return { heading: lastHeading, frozen: false };
+  const maxStep = options.maxStep ?? 14;
+  const eased = delta * (options.smooth ?? 0.38);
+  const step = Math.max(-maxStep, Math.min(maxStep, eased));
+  return { heading: normalizeHeading(lastHeading + step), frozen: false };
 }
 
 // Closest point on the route line, plus how far along the line that

@@ -117,7 +117,7 @@ This version can plan a drive and follow it turn by turn. It is a first navigati
 1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
 2. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
 3. **Get directions** draws the route, fits the map, and shows miles and drive time. **Show turns** opens the step list.
-4. **Start Navigation** uses live GPS and a 3D driving view: the map tilts and turns so the road runs up the screen, with the truck arrow in the lower third. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same 3D camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
+4. **Start Navigation** uses live GPS and a first-person driving view: a top-down semi-truck sits near the bottom-center, the map slides underneath, and the camera turns so the road ahead stays at the top of the screen. The truck uses GPS heading while moving and freezes when stopped so a noisy compass does not spin the cab. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
 5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
 
 The route panel always says **Standard car route — truck restrictions coming next.** The public routing server does not know about low bridges, weight limits, hazmat, or designated truck routes. Do not treat this line as a truck-safe path.
@@ -144,7 +144,7 @@ The installed icon uses `www/manifest.webmanifest` and the pictures in `www/icon
 
 `localhost` counts as a secure page, so you can try the install from a phone on the same Wi-Fi only if you serve the site over HTTPS. Plain `http://192.168.x.x` will load the map but iOS will not treat it as an installable app.
 
-When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v5` to `v6`). Phones drop the old saved files on the next visit.
+When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v6` to `v7`). Phones drop the old saved files on the next visit.
 
 ## Path to the App Store and Google Play
 

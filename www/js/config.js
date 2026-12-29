@@ -116,9 +116,11 @@ export const HAZARD_MIN_ZOOM = 13;
 // than the place query.
 export const HAZARD_MAX_SPAN = 0.35;
 
-// 3D driving camera: tilted forward, close on the truck.
-export const NAV_POV_PITCH = 58;
-export const NAV_POV_ZOOM = 17;
+// 3D driving camera: tilted forward, close on the truck, looking
+// ahead down the road. Pitch is high enough to feel like a cab view
+// without flattening the map into a horizon line.
+export const NAV_POV_PITCH = 67;
+export const NAV_POV_ZOOM = 17.4;
 
 export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
