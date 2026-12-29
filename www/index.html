@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#142033">
-  <meta name="description" content="Find truck stops, diesel fuel, and truck parking, and get driving directions.">
+  <meta name="theme-color" content="#12181f">
+  <meta name="description" content="Commercial truck GPS map: stops, parking, weigh stations, rest areas, hazards, and directions.">
   <title>Truckers Map</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png" sizes="32x32">
@@ -19,14 +19,14 @@
 </head>
 <body>
   <div id="app">
-    <div id="map" role="application" aria-label="Map of truck stops, fuel, and parking"></div>
+    <div id="map" role="application" aria-label="Truck GPS map of stops, fuel, parking, and road hazards"></div>
 
     <header class="topbar">
       <div class="brand">
         <img src="./icons/icon-192.png" alt="" width="40" height="40">
         <div class="brand-text">
           <strong>Truckers Map</strong>
-          <span class="tagline">Stops, fuel, parking, directions</span>
+          <span class="tagline">Commercial truck GPS</span>
         </div>
       </div>
 
@@ -109,11 +109,14 @@
     </section>
 
     <div class="bottombar">
-      <!-- Buttons are created from CATEGORIES in www/js/categories.js -->
-      <div class="layers" id="layer-toggles" role="group" aria-label="Place layers"></div>
-      <div class="status-row">
+      <div class="layers-bar">
+        <button type="button" id="layers-btn" aria-expanded="false" aria-controls="layers-drawer">Layers</button>
         <p id="status" role="status">Loading map…</p>
         <button type="button" id="retry-btn" hidden>Try again</button>
+      </div>
+      <!-- Buttons are created from CATEGORIES in www/js/categories.js -->
+      <div class="layers-drawer" id="layers-drawer" hidden>
+        <div class="layers" id="layer-toggles" role="group" aria-label="Truck layers"></div>
       </div>
     </div>
 
@@ -131,9 +134,10 @@
         <h2 id="details-title"></h2>
         <p id="details-brand" class="muted"></p>
         <p id="details-address"></p>
+        <p id="details-warning" class="hazard-warning" hidden></p>
         <ul id="details-facts" class="facts"></ul>
         <p id="details-empty" class="muted"></p>
-        <div class="directions">
+        <div class="directions" id="details-directions">
           <button type="button" id="details-navigate">Navigate here</button>
           <div class="directions-apps">
             <a id="details-google" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>

@@ -9,11 +9,13 @@ const kicker = document.querySelector("#details-kicker");
 const title = document.querySelector("#details-title");
 const brand = document.querySelector("#details-brand");
 const address = document.querySelector("#details-address");
+const warning = document.querySelector("#details-warning");
 const facts = document.querySelector("#details-facts");
 const emptyNote = document.querySelector("#details-empty");
 const google = document.querySelector("#details-google");
 const apple = document.querySelector("#details-apple");
 const navigateButton = document.querySelector("#details-navigate");
+const directions = document.querySelector("#details-directions");
 const links = document.querySelector("#details-links");
 const closeButton = document.querySelector("#details-close");
 
@@ -41,6 +43,8 @@ export function showDetails(place, closeHandler, navigateHandler) {
   brand.hidden = !info.brandLine;
   address.textContent = info.address;
   address.hidden = !info.address;
+  warning.textContent = info.warning;
+  warning.hidden = !info.warning;
 
   facts.replaceChildren();
   for (const fact of info.facts) {
@@ -53,6 +57,9 @@ export function showDetails(place, closeHandler, navigateHandler) {
 
   google.href = info.googleUrl;
   apple.href = info.appleUrl;
+  directions.hidden = false;
+  navigateButton.hidden = !info.canNavigate;
+  directions.classList.toggle("is-hazard", !info.canNavigate);
 
   links.replaceChildren();
   addLink(links, phoneHref(info.phone), info.phone);

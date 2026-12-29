@@ -1,23 +1,70 @@
 // Turn one OpenStreetMap element into a place, merge duplicates,
 // and decide what the popup card says.
 
-import { categoryById, categoryFor } from "./categories.js";
+import { categoryById, categoryFor, hazardIdsFor } from "./categories.js";
 import { DEDUPE_METERS } from "./config.js";
+import {
+  clearanceBadge,
+  isLowClearance,
+  isRestrictedRoad,
+  parseMaxheight,
+  restrictionReason,
+} from "./hazards.js";
+
+function geometryFromElement(element) {
+  if (Array.isArray(element.geometry) && element.geometry.length) {
+    return element.geometry
+      .map((point) => ({ lat: Number(point.lat), lon: Number(point.lon) }))
+      .filter((point) => Number.isFinite(point.lat) && Number.isFinite(point.lon));
+  }
+  return null;
+}
+
+function centerOf(element, geometry) {
+  const lat = element.lat ?? element.center?.lat;
+  const lon = element.lon ?? element.center?.lon;
+  if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+  if (geometry?.length) {
+    const mid = geometry[Math.floor(geometry.length / 2)];
+    return { lat: mid.lat, lon: mid.lon };
+  }
+  return null;
+}
 
 export function elementToPlace(element) {
   if (!element || !element.tags) return null;
-  const lat = element.lat ?? element.center?.lat;
-  const lon = element.lon ?? element.center?.lon;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const geometry = geometryFromElement(element);
+  const center = centerOf(element, geometry);
+  if (!center) return null;
   const category = categoryFor(element.tags);
   if (!category) return null;
   return {
     id: `${element.type}/${element.id}`,
     category,
-    lat,
-    lon,
+    kind: "place",
+    lat: center.lat,
+    lon: center.lon,
+    geometry,
     tags: { ...element.tags },
   };
+}
+
+// One OSM way can be both hgv=no and maxheight. Return one overlay
+// object per matching hazard layer so each toggle can hide its own.
+export function elementToHazards(element) {
+  if (!element || !element.tags) return [];
+  const geometry = geometryFromElement(element);
+  const center = centerOf(element, geometry);
+  if (!center) return [];
+  return hazardIdsFor(element.tags).map((category) => ({
+    id: `${element.type}/${element.id}/${category}`,
+    category,
+    kind: "hazard",
+    lat: center.lat,
+    lon: center.lon,
+    geometry,
+    tags: { ...element.tags },
+  }));
 }
 
 export function metersBetween(a, b) {
@@ -70,6 +117,10 @@ function mergeTags(primary, secondary) {
 export function dedupePlaces(places) {
   const kept = [];
   for (const place of places) {
+    if (place.kind === "hazard") {
+      kept.push(place);
+      continue;
+    }
     const limit = DEDUPE_METERS[place.category] ?? 40;
     const neighborIndex = kept.findIndex((other) => {
       if (other.category !== place.category) return false;
@@ -147,6 +198,13 @@ function collectFacts(tags, category) {
   ) {
     facts.push("Wi-Fi");
   }
+  if (tags.hgv === "no") facts.push("No trucks");
+  if (tags.maxweight) facts.push(`Max weight ${tags.maxweight}`);
+  if (tags.maxheight) {
+    const badge = clearanceBadge(tags);
+    facts.push(badge ? `Clearance ${badge}` : `Clearance ${tags.maxheight}`);
+  }
+  if (tags.highway && category === "restricted_road") facts.push(tags.highway.replaceAll("_", " "));
   if (tags.ref && String(tags.ref).length <= 12) facts.push(`#${tags.ref}`);
   return facts;
 }
@@ -157,12 +215,43 @@ export function phoneHref(phone) {
   return `tel:${cleaned}`;
 }
 
+function hazardTitle(place) {
+  const tags = place.tags || {};
+  if (place.category === "low_clearance") {
+    return tags.name || tags.ref || "Low clearance";
+  }
+  if (place.category === "restricted_road") {
+    return tags.name || tags.ref || "Truck-restricted road";
+  }
+  return tags.name || tags.brand || tags.operator || "";
+}
+
+function hazardWarning(place) {
+  const tags = place.tags || {};
+  if (place.category === "low_clearance" || isLowClearance(tags)) {
+    const badge = clearanceBadge(tags);
+    const parsed = parseMaxheight(tags.maxheight);
+    if (badge) {
+      return `Low clearance ${badge}. Do not enter if the truck is taller than the posted height.`;
+    }
+    if (parsed) return "Low clearance. Check the posted height before you enter.";
+    return "Height limit tagged on this road or bridge.";
+  }
+  if (place.category === "restricted_road" || isRestrictedRoad(tags)) {
+    return restrictionReason(tags) || "This road is tagged as restricted for trucks.";
+  }
+  return "";
+}
+
 // Plain data for the place card. The card itself is in details.js.
 export function formatPlace(place) {
   const category = categoryById(place.category);
   const tags = place.tags || {};
+  const hazard = category?.kind === "hazard";
   const fallback = category ? `Unnamed ${category.label.toLowerCase()}` : "Unnamed place";
-  const title = tags.name || tags.brand || tags.operator || fallback;
+  const title = hazard
+    ? hazardTitle(place) || fallback
+    : tags.name || tags.brand || tags.operator || fallback;
   const brandBits = [];
   if (tags.brand && tags.brand !== title) brandBits.push(tags.brand);
   if (tags.operator && tags.operator !== title && tags.operator !== tags.brand) {
@@ -172,6 +261,7 @@ export function formatPlace(place) {
   const lat = Number(place.lat).toFixed(6);
   const lon = Number(place.lon).toFixed(6);
   const [osmType, osmId] = String(place.id).split("/");
+  const warning = hazard ? hazardWarning(place) : "";
   return {
     id: place.id,
     title,
@@ -180,9 +270,14 @@ export function formatPlace(place) {
     brandLine: brandBits.join(" · "),
     address: formatAddress(tags),
     facts,
+    warning,
+    canNavigate: !hazard,
+    badge: place.category === "low_clearance" ? clearanceBadge(tags) : "",
     emptyNote: facts.length
       ? ""
-      : "No diesel, shower, parking-count, or hours tags on this place.",
+      : hazard
+        ? "OpenStreetMap has the restriction tag, but no extra details."
+        : "No diesel, shower, parking-count, or hours tags on this place.",
     phone: tags.phone || tags["contact:phone"] || "",
     website: safeHttpUrl(tags.website || tags["contact:website"] || ""),
     googleUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`,

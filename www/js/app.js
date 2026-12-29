@@ -1,13 +1,21 @@
 // Wires the map, the layer buttons, search, and "find me" together.
 // Start here if you want to see how a tap becomes a place card.
 
-import { CATEGORIES } from "./categories.js";
-import { DEBOUNCE_MS, DEFAULT_VIEW, MIN_ZOOM } from "./config.js";
+import { CATEGORIES, categoryById } from "./categories.js";
+import { DEBOUNCE_MS, DEFAULT_VIEW, HAZARD_MIN_ZOOM, MIN_ZOOM } from "./config.js";
 import { searchPlaces } from "./geocode.js";
 import { hideDetails, showDetails } from "./details.js";
-import { boundsToBbox, createMap, createMarkerLayer, createRouteLayer, renderMarkers } from "./map.js";
+import {
+  boundsToBbox,
+  createHazardLayer,
+  createMap,
+  createMarkerLayer,
+  createRouteLayer,
+  renderHazards,
+  renderMarkers,
+} from "./map.js";
 import { createNavUi } from "./nav-ui.js";
-import { areaIsTooWide, loadPlaces, queryMode } from "./overpass.js";
+import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
 
 const statusEl = document.querySelector("#status");
 const retryButton = document.querySelector("#retry-btn");
@@ -16,10 +24,14 @@ const searchInput = document.querySelector("#search-input");
 const searchResults = document.querySelector("#search-results");
 const locateButton = document.querySelector("#locate-btn");
 const layerRoot = document.querySelector("#layer-toggles");
+const layersButton = document.querySelector("#layers-btn");
+const layersDrawer = document.querySelector("#layers-drawer");
 
 const state = {
   layers: loadLayers(),
   places: [],
+  hazards: [],
+  exits: [],
   selectedId: null,
   loading: false,
   error: "",
@@ -29,8 +41,9 @@ const state = {
   controller: null,
 };
 
-const map = createMap(document.querySelector("#map"), DEFAULT_VIEW);
+const map = await createMap(document.querySelector("#map"), DEFAULT_VIEW);
 const markers = createMarkerLayer(map);
+const hazardLayer = createHazardLayer(map);
 const routeLayer = createRouteLayer(map);
 const nav = createNavUi({
   map,
@@ -68,10 +81,17 @@ retryButton.addEventListener("click", () => {
   state.error = "";
   refresh();
 });
+layersButton.addEventListener("click", () => {
+  const open = layersDrawer.hidden;
+  layersDrawer.hidden = !open;
+  layersButton.setAttribute("aria-expanded", String(open));
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     hideSearchResults();
     hideDetails();
+    layersDrawer.hidden = true;
+    layersButton.setAttribute("aria-expanded", "false");
     if (!nav.isNavigating()) nav.closePlanner();
   }
 });
@@ -82,8 +102,6 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
 }
 
-// The map's first view does not always fire moveend after we
-// start listening, so ask for places once on startup too.
 scheduleRefresh();
 registerServiceWorker();
 
@@ -97,41 +115,52 @@ function loadLayers() {
   const layers = {};
   for (const category of CATEGORIES) {
     layers[category.id] =
-      saved && typeof saved[category.id] === "boolean" ? saved[category.id] : true;
+      saved && typeof saved[category.id] === "boolean" ? saved[category.id] : category.defaultOn !== false;
   }
   return layers;
 }
 
 function buildLayerButtons() {
   layerRoot.replaceChildren();
-  for (const category of CATEGORIES) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "layer-btn";
-    button.dataset.cat = category.id;
-    button.style.setProperty("--swatch", category.color);
-    button.style.setProperty("--ink", category.ink);
-    const icon = document.createElement("span");
-    icon.className = "swatch";
-    icon.innerHTML = category.glyph.startsWith("<")
-      ? category.glyph
-      : `<span class="pin-letter">${category.glyph}</span>`;
-    const label = document.createElement("span");
-    label.className = "layer-label";
-    label.textContent = category.label;
-    button.append(icon, label);
-    button.addEventListener("click", () => {
-      state.layers[category.id] = !state.layers[category.id];
-      localStorage.setItem("truckers-map-layers", JSON.stringify(state.layers));
-      if (state.selectedId) {
-        const selected = state.places.find((place) => place.id === state.selectedId);
-        if (selected && !state.layers[selected.category]) hideDetails();
-      }
-      paintLayers();
-      draw();
-      updateStatus();
-    });
-    layerRoot.appendChild(button);
+  for (const group of [
+    { id: "places", title: "Places" },
+    { id: "hazards", title: "Hazards" },
+  ]) {
+    const heading = document.createElement("p");
+    heading.className = "layer-group";
+    heading.textContent = group.title;
+    layerRoot.appendChild(heading);
+    for (const category of CATEGORIES.filter((item) => item.group === group.id)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "layer-btn";
+      button.dataset.cat = category.id;
+      button.style.setProperty("--swatch", category.color);
+      button.style.setProperty("--ink", category.ink);
+      const icon = document.createElement("span");
+      icon.className = "swatch";
+      icon.innerHTML = category.glyph.startsWith("<")
+        ? category.glyph
+        : `<span class="pin-letter">${category.glyph}</span>`;
+      const label = document.createElement("span");
+      label.className = "layer-label";
+      label.textContent = category.label;
+      button.append(icon, label);
+      button.addEventListener("click", () => {
+        state.layers[category.id] = !state.layers[category.id];
+        localStorage.setItem("truckers-map-layers", JSON.stringify(state.layers));
+        if (state.selectedId) {
+          const selected =
+            state.places.find((place) => place.id === state.selectedId) ||
+            state.hazards.find((place) => place.id === state.selectedId);
+          if (selected && !state.layers[selected.category]) hideDetails();
+        }
+        paintLayers();
+        draw();
+        updateStatus();
+      });
+      layerRoot.appendChild(button);
+    }
   }
   paintLayers();
 }
@@ -153,6 +182,8 @@ async function refresh() {
     state.loading = false;
     state.error = "";
     state.places = [];
+    state.hazards = [];
+    state.exits = [];
     state.reduced = false;
     draw();
     updateStatus();
@@ -173,6 +204,21 @@ async function refresh() {
     state.places = result.places;
     state.mode = result.mode;
     state.reduced = result.reduced;
+    if (!hazardAreaIsTooWide(zoom, bbox)) {
+      try {
+        const hazardResult = await loadHazards(bbox, zoom, { signal: controller.signal });
+        if (token !== state.token) return;
+        state.hazards = hazardResult.hazards;
+        state.exits = hazardResult.exits;
+      } catch (error) {
+        if (error.name === "AbortError" || token !== state.token) return;
+        state.hazards = [];
+        state.exits = [];
+      }
+    } else {
+      state.hazards = [];
+      state.exits = [];
+    }
     state.loading = false;
     draw();
     updateStatus();
@@ -193,22 +239,46 @@ function visiblePlaces() {
   });
 }
 
-function draw() {
-  renderMarkers(markers, visiblePlaces(), state.selectedId, (place) => {
-    hideSearchResults();
-    state.selectedId = place.id;
-    draw();
-    showDetails(
-      place,
-      () => {
-        state.selectedId = null;
-        draw();
-      },
-      (selected) => {
-        nav.navigateToPlace(selected);
-      }
-    );
+function visibleHazards() {
+  const zoom = map.getZoom();
+  const bounds = map.getBounds().pad(0.05);
+  return state.hazards.filter((hazard) => {
+    if (!state.layers[hazard.category]) return false;
+    const category = categoryById(hazard.category);
+    const minZoom = category?.queries?.[0]?.minZoom ?? HAZARD_MIN_ZOOM;
+    if (zoom < minZoom) return false;
+    if (hazard.category === "restricted_road" && hazard.tags.highway === "service" && zoom < 14) {
+      return false;
+    }
+    return bounds.contains([hazard.lat, hazard.lon]);
   });
+}
+
+function visibleExits() {
+  if (map.getZoom() < 13) return [];
+  const bounds = map.getBounds().pad(0.02);
+  return state.exits.filter((exit) => bounds.contains([exit.lat, exit.lon]));
+}
+
+function selectFeature(place) {
+  hideSearchResults();
+  state.selectedId = place.id;
+  draw();
+  showDetails(
+    place,
+    () => {
+      state.selectedId = null;
+      draw();
+    },
+    (selected) => {
+      nav.navigateToPlace(selected);
+    }
+  );
+}
+
+function draw() {
+  renderMarkers(markers, visiblePlaces(), state.selectedId, selectFeature);
+  renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature);
 }
 
 function updateStatus() {
@@ -226,35 +296,40 @@ function updateStatus() {
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {
-    setStatus("All layers are off. Tap one to show places.");
+    setStatus("All layers are off. Tap Layers to show places.");
     return;
   }
   const counts = countVisible();
-  const total = counts.truck_stop + counts.fuel + counts.parking;
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   if (total === 0) {
     setStatus("Nothing tagged in this view. Try a highway, or zoom out one step.");
     return;
   }
   const parts = [];
-  if (state.layers.truck_stop) {
-    const count = counts.truck_stop;
-    parts.push(`${count} truck stop${count === 1 ? "" : "s"}`);
+  for (const category of CATEGORIES) {
+    if (!state.layers[category.id] || !counts[category.id]) continue;
+    parts.push(`${counts[category.id]} ${category.shortLabel.toLowerCase()}`);
   }
-  if (state.layers.fuel) parts.push(`${counts.fuel} fuel`);
-  if (state.layers.parking) parts.push(`${counts.parking} parking`);
   let text = parts.join(" · ");
   if (state.reduced && state.layers.fuel) {
     text += " · Full fuel list skipped — the data server was busy.";
   } else if (state.mode === "trucks" && state.layers.fuel) {
     text += " · Zoom in to load every fuel station.";
   }
+  if (map.getZoom() < 14 && state.layers.low_clearance) {
+    text += " · Zoom in for low-clearance badges.";
+  }
   setStatus(text);
 }
 
 function countVisible() {
-  const counts = { truck_stop: 0, fuel: 0, parking: 0 };
+  const counts = {};
+  for (const category of CATEGORIES) counts[category.id] = 0;
   for (const place of visiblePlaces()) {
     if (counts[place.category] != null) counts[place.category] += 1;
+  }
+  for (const hazard of visibleHazards()) {
+    if (counts[hazard.category] != null) counts[hazard.category] += 1;
   }
   return counts;
 }
@@ -312,7 +387,6 @@ function hideSearchResults() {
 }
 
 function goTo(result) {
-  // Zoom 13 shows a highway exit and is close enough to load places.
   map.flyTo([result.lat, result.lon], 13);
 }
 

@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { categoryFor, filtersForZoom } from "../www/js/categories.js";
-import { areaIsTooWide, buildQuery, placesFromPayload, queryMode } from "../www/js/overpass.js";
-import { dedupePlaces, elementToPlace, formatPlace, metersBetween } from "../www/js/places.js";
+import { CATEGORIES, categoryFor, filtersForZoom, hazardIdsFor } from "../www/js/categories.js";
+import {
+  areaIsTooWide,
+  buildHazardQuery,
+  buildQuery,
+  hazardsFromPayload,
+  placesFromPayload,
+  queryMode,
+} from "../www/js/overpass.js";
+import { dedupePlaces, elementToHazards, elementToPlace, formatPlace, metersBetween } from "../www/js/places.js";
+import {
+  formatClearance,
+  isLowClearance,
+  isRestrictedRoad,
+  parseMaxheight,
+  parseMaxweightTons,
+} from "../www/js/hazards.js";
 
 // Tag shapes below were returned by Overpass for Dallas and I-40
 // in December 2026. The tests lock that reading of the tags; they
@@ -65,16 +79,69 @@ test("private or closed places are skipped", () => {
   assert.equal(categoryFor({ amenity: "fuel", disused: "yes" }), null);
 });
 
-test("I-40 truck lots and rest areas count as parking", () => {
+test("I-40 truck lots count as parking and rest areas have their own layer", () => {
   assert.equal(categoryFor({ amenity: "parking", hgv: "yes" }), "parking");
   assert.equal(categoryFor({ amenity: "parking", hgv: "designated" }), "parking");
   assert.equal(categoryFor({ amenity: "parking", "capacity:hgv": "18" }), "parking");
   assert.equal(
     categoryFor({ highway: "rest_area", name: "Parking Area I-40 Westbound", hgv: "yes" }),
-    "parking"
+    "rest_area"
   );
-  assert.equal(categoryFor({ highway: "rest_area", name: "Safety Rest Area" }), "parking");
+  assert.equal(categoryFor({ highway: "rest_area", name: "Safety Rest Area" }), "rest_area");
   assert.equal(categoryFor({ highway: "rest_area", hgv: "no" }), null);
+});
+
+test("weigh stations, rest plazas, and truck repair shops classify from OSM tags", () => {
+  assert.equal(categoryFor({ amenity: "weighbridge", name: "CAT Scale" }), "weigh_station");
+  assert.equal(categoryFor({ highway: "weigh_station", name: "I-35 Scale" }), "weigh_station");
+  assert.equal(categoryFor({ enforcement: "weight" }), "weigh_station");
+  assert.equal(categoryFor({ highway: "services", name: "Travel plaza" }), "rest_area");
+  assert.equal(categoryFor({ shop: "truck_repair", name: "Speedco" }), "truck_repair");
+  assert.equal(categoryFor({ shop: "car_repair", hgv: "yes" }), "truck_repair");
+  assert.equal(categoryFor({ shop: "car_repair", name: "Joe's Garage" }), null);
+});
+
+test("maxheight parsing reads feet-inches and meters", () => {
+  assert.equal(parseMaxheight("13'6\"").meters.toFixed(2), "4.11");
+  assert.equal(parseMaxheight("4.1").meters, 4.1);
+  assert.equal(parseMaxheight("4.1 m").meters, 4.1);
+  assert.equal(parseMaxheight("default"), null);
+  assert.match(formatClearance(parseMaxheight("13'6\"")), /13'6"/);
+  assert.match(formatClearance(parseMaxheight("4.1")), /4\.1m/);
+  assert.equal(isLowClearance({ highway: "secondary", maxheight: "13'6\"" }), true);
+  assert.equal(isLowClearance({ highway: "motorway", maxheight: "16'6\"" }), false);
+  assert.equal(isLowClearance({ highway: "residential", maxheight: "default" }), false);
+});
+
+test("truck-restricted roads match hgv=no and low maxweight", () => {
+  assert.equal(parseMaxweightTons("10"), 10);
+  assert.equal(parseMaxweightTons("80000 lbs") > 36, true);
+  assert.equal(isRestrictedRoad({ highway: "tertiary", hgv: "no" }), true);
+  assert.equal(isRestrictedRoad({ highway: "residential", maxweight: "5" }), true);
+  assert.equal(isRestrictedRoad({ highway: "primary", maxweight: "40" }), false);
+  assert.equal(isRestrictedRoad({ highway: "footway", hgv: "no" }), false);
+  assert.deepEqual(hazardIdsFor({ highway: "secondary", hgv: "no", maxheight: "12'6\"" }), [
+    "restricted_road",
+    "low_clearance",
+  ]);
+});
+
+test("hazard cards warn instead of offering Navigate here", () => {
+  const hazards = elementToHazards({
+    type: "way",
+    id: 44,
+    geometry: [
+      { lat: 32.64, lon: -96.81 },
+      { lat: 32.641, lon: -96.809 },
+    ],
+    tags: { highway: "secondary", name: "Low Bridge Road", maxheight: "13'6\"", hgv: "no" },
+  });
+  assert.equal(hazards.length, 2);
+  const clearance = hazards.find((item) => item.category === "low_clearance");
+  const card = formatPlace(clearance);
+  assert.equal(card.canNavigate, false);
+  assert.match(card.warning, /13'6"/);
+  assert.equal(card.kicker, "Low Clearance");
 });
 
 test("the unnamed pump beside Pilot merges into the named truck stop", () => {
@@ -154,9 +221,18 @@ test("zoomed-out queries skip the full fuel list", () => {
   const all = buildQuery(bbox, "all");
   assert.match(trucks, /fuel:diesel/);
   assert.match(trucks, /highway"="rest_area/);
+  assert.match(trucks, /amenity"="weighbridge/);
+  assert.match(trucks, /shop"="truck_repair/);
   assert.doesNotMatch(trucks, /nwr\["amenity"="fuel"\]\(/);
+  assert.doesNotMatch(trucks, /maxheight/);
   assert.match(all, /nwr\["amenity"="fuel"\]\(/);
   assert.match(all, /\(32\.60000,-96\.90000,32\.70000,-96\.70000\)/);
+  const hazards = buildHazardQuery(bbox, 14);
+  assert.match(hazards, /hgv"="no"/);
+  assert.match(hazards, /maxweight/);
+  assert.match(hazards, /maxheight/);
+  assert.match(hazards, /motorway_junction/);
+  assert.match(hazards, /out geom tags/);
 });
 
 test("zoom and span decide whether to ask for data", () => {
@@ -170,9 +246,44 @@ test("zoom and span decide whether to ask for data", () => {
   assert.equal(queryMode(14, huge), "trucks");
 });
 
-test("every category has a filter at the minimum zoom", () => {
+test("every place category has a filter at the minimum zoom", () => {
   const filters = filtersForZoom(12);
   assert.ok(filters.some((line) => line.includes("rest_area")));
   assert.ok(filters.some((line) => line.includes("hgv")));
   assert.ok(filters.some((line) => line.includes("fuel:diesel")));
+  assert.ok(filters.some((line) => line.includes("weighbridge")));
+  assert.equal(CATEGORIES.length, 8);
+});
+
+test("hazard overlays wait until the map is closer", () => {
+  assert.equal(filtersForZoom(12, { hazards: true }).length, 0);
+  assert.ok(filtersForZoom(13, { hazards: true }).some((line) => line.includes("hgv")));
+  assert.ok(filtersForZoom(14, { hazards: true }).some((line) => line.includes("maxheight")));
+});
+
+test("hazard payload keeps exit refs and restriction geometry", () => {
+  const parsed = hazardsFromPayload({
+    elements: [
+      {
+        type: "node",
+        id: 1,
+        lat: 32.66,
+        lon: -96.82,
+        tags: { highway: "motorway_junction", ref: "418A" },
+      },
+      {
+        type: "way",
+        id: 2,
+        geometry: [
+          { lat: 32.64, lon: -96.81 },
+          { lat: 32.65, lon: -96.8 },
+        ],
+        tags: { highway: "tertiary", hgv: "no", name: "Wagon Wheels Trail" },
+      },
+    ],
+  });
+  assert.equal(parsed.exits.length, 1);
+  assert.equal(parsed.exits[0].tags.ref, "418A");
+  assert.equal(parsed.hazards.length, 1);
+  assert.equal(parsed.hazards[0].geometry.length, 2);
 });

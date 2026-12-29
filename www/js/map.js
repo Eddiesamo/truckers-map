@@ -14,9 +14,16 @@ import {
   TILE_URL,
 } from "./config.js";
 import { categoryById } from "./categories.js";
+import { clearanceBadge } from "./hazards.js";
+import {
+  applyCommercialGpsStyle,
+  darkPlaceholderStyle,
+  rasterFallbackStyle,
+  ROUTE_STYLE,
+} from "./map-style.js";
 import { escapeHtml, metersBetween } from "./places.js";
 
-export function createMap(element, view) {
+export async function createMap(element, view) {
   if (canUseMapLibre()) return createMapLibreMap(element, view);
   return createLeafletMap(element, view);
 }
@@ -48,8 +55,16 @@ export function createRouteLayer(map) {
   return map.createRouteLayer();
 }
 
+export function createHazardLayer(map) {
+  return map.createHazardLayer();
+}
+
 export function renderMarkers(layer, places, selectedId, onSelect) {
   layer.setPlaces(places, selectedId, onSelect);
+}
+
+export function renderHazards(layer, hazards, exits, selectedId, onSelect) {
+  layer.setHazards(hazards, exits, selectedId, onSelect);
 }
 
 function wrapBounds(south, west, north, east) {
@@ -71,27 +86,28 @@ function wrapBounds(south, west, north, east) {
   };
 }
 
-function rasterStyle() {
-  return {
-    version: 8,
-    sources: {
-      osm: {
-        type: "raster",
-        tiles: [TILE_URL],
-        tileSize: 256,
-        attribution: TILE_ATTRIBUTION,
-        maxzoom: 19,
-      },
-    },
-    layers: [{ id: "osm", type: "raster", source: "osm" }],
-  };
+async function loadCommercialStyle() {
+  const response = await fetch(MAPLIBRE_STYLE_URL);
+  if (!response.ok) throw new Error("Map style download failed.");
+  const style = await response.json();
+  return applyCommercialGpsStyle(style);
 }
 
-function createMapLibreMap(element, view) {
+async function createMapLibreMap(element, view) {
   const listeners = { moveend: [], click: [], dragstart: [], zoomend: [], locationerror: [] };
+  let style = darkPlaceholderStyle();
+  let rasterFallback = false;
+  try {
+    style = await loadCommercialStyle();
+  } catch {
+    style = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
+    rasterFallback = true;
+    element.classList.add("map-raster-dark");
+  }
+
   const gl = new maplibregl.Map({
     container: element,
-    style: MAPLIBRE_STYLE_URL,
+    style,
     center: [view.lng, view.lat],
     zoom: view.zoom,
     pitch: 0,
@@ -103,9 +119,6 @@ function createMapLibreMap(element, view) {
 
   let ready = false;
   const pending = [];
-  // MapLibre also fires drag/zoom events when the 3D camera eases
-  // on its own. Remember the last real finger, mouse, or wheel so
-  // navigation can tell a driver gesture from a follow-camera move.
   let lastUserGesture = 0;
   function markUserGesture() {
     lastUserGesture = Date.now();
@@ -133,11 +146,11 @@ function createMapLibreMap(element, view) {
   gl.on("zoomend", (event) => emit("zoomend", event));
   gl.on("error", (event) => {
     const message = String(event?.error?.message || event?.error || "");
-    if (/style|Failed to fetch|AJAX/i.test(message) && gl.getStyle()?.sprite !== undefined) {
-      // OpenFreeMap is free and needs no key. If that style server
-      // fails, keep going with plain OpenStreetMap picture tiles.
+    if (!rasterFallback && /style|Failed to fetch|AJAX|glyph|sprite/i.test(message)) {
+      rasterFallback = true;
+      element.classList.add("map-raster-dark");
       try {
-        gl.setStyle(rasterStyle());
+        gl.setStyle(rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
       } catch {
         // Leave the last good style on screen.
       }
@@ -193,13 +206,9 @@ function createMapLibreMap(element, view) {
         zoom: NAV_POV_ZOOM,
         pitch: NAV_POV_PITCH,
         bearing: Number.isFinite(heading) ? heading : 0,
-        // Push the camera center down so the truck sits in the
-        // lower third, looking forward up the road.
         offset: [0, Math.round(height * 0.22)],
       };
       whenReady(() => {
-        // Follow ticks jump so the camera stays locked on the truck.
-        // Entering 3D POV eases so Overview → driving feels smooth.
         if (options.animate === false) gl.jumpTo(camera);
         else gl.easeTo({ ...camera, duration: 700 });
       });
@@ -239,6 +248,9 @@ function createMapLibreMap(element, view) {
     createRouteLayer() {
       return createGlRouteLayer(gl, whenReady, api);
     },
+    createHazardLayer() {
+      return createGlHazardLayer(gl, whenReady);
+    },
   };
   return api;
 }
@@ -271,6 +283,102 @@ function createGlMarkerLayer(gl, whenReady) {
   };
 }
 
+function hazardLineData(hazards) {
+  return {
+    type: "FeatureCollection",
+    features: hazards
+      .filter((item) => item.category === "restricted_road" && item.geometry?.length >= 2)
+      .map((item) => ({
+        type: "Feature",
+        properties: { id: item.id },
+        geometry: {
+          type: "LineString",
+          coordinates: item.geometry.map((point) => [point.lon, point.lat]),
+        },
+      })),
+  };
+}
+
+function createGlHazardLayer(gl, whenReady) {
+  let markers = [];
+  let clickBound = false;
+  let current = [];
+  let onSelect = () => {};
+
+  function ensureLayers() {
+    if (gl.getSource("restricted-roads")) return;
+    gl.addSource("restricted-roads", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+    gl.addLayer({
+      id: "restricted-roads",
+      type: "line",
+      source: "restricted-roads",
+      paint: {
+        "line-color": "#ef4444",
+        "line-width": 5,
+        "line-opacity": 0.9,
+        "line-dasharray": [1.4, 1.1],
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
+  }
+
+  function bindClick() {
+    if (clickBound) return;
+    clickBound = true;
+    gl.on("click", "restricted-roads", (event) => {
+      const id = event.features?.[0]?.properties?.id;
+      const hazard = current.find((item) => item.id === id);
+      if (!hazard) return;
+      event.originalEvent?.stopPropagation?.();
+      onSelect(hazard);
+    });
+    gl.on("mouseenter", "restricted-roads", () => {
+      gl.getCanvas().style.cursor = "pointer";
+    });
+    gl.on("mouseleave", "restricted-roads", () => {
+      gl.getCanvas().style.cursor = "";
+    });
+  }
+
+  return {
+    setHazards(hazards, exits, selectedId, selectHandler) {
+      current = hazards;
+      onSelect = selectHandler;
+      whenReady(() => {
+        ensureLayers();
+        bindClick();
+        gl.getSource("restricted-roads").setData(hazardLineData(hazards));
+        for (const marker of markers) marker.remove();
+        markers = [];
+        for (const hazard of hazards) {
+          if (hazard.category !== "low_clearance") continue;
+          const el = clearanceElement(hazard, selectedId);
+          el.addEventListener("click", (event) => {
+            event.stopPropagation();
+            onSelect(hazard);
+          });
+          markers.push(
+            new maplibregl.Marker({ element: el, anchor: "center" })
+              .setLngLat([hazard.lon, hazard.lat])
+              .addTo(gl)
+          );
+        }
+        for (const exit of exits || []) {
+          const el = exitElement(exit);
+          markers.push(
+            new maplibregl.Marker({ element: el, anchor: "center" })
+              .setLngLat([exit.lon, exit.lat])
+              .addTo(gl)
+          );
+        }
+      });
+    },
+  };
+}
+
 function createGlRouteLayer(gl, whenReady, api) {
   let driver = null;
   let routeCoords = [];
@@ -282,13 +390,25 @@ function createGlRouteLayer(gl, whenReady, api) {
       data: emptyLine(),
     });
     gl.addLayer({
+      id: "route-glow",
+      type: "line",
+      source: "route-line",
+      paint: {
+        "line-color": ROUTE_STYLE.glow,
+        "line-width": ROUTE_STYLE.glowWidth,
+        "line-opacity": ROUTE_STYLE.glowOpacity,
+        "line-blur": ROUTE_STYLE.glowBlur,
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
+    gl.addLayer({
       id: "route-casing",
       type: "line",
       source: "route-line",
       paint: {
-        "line-color": "#4c1d95",
-        "line-width": 12,
-        "line-opacity": 0.55,
+        "line-color": ROUTE_STYLE.casing,
+        "line-width": ROUTE_STYLE.casingWidth,
+        "line-opacity": 0.95,
       },
       layout: { "line-cap": "round", "line-join": "round" },
     });
@@ -297,9 +417,21 @@ function createGlRouteLayer(gl, whenReady, api) {
       type: "line",
       source: "route-line",
       paint: {
-        "line-color": "#d946ef",
-        "line-width": 7,
-        "line-opacity": 0.95,
+        "line-color": ROUTE_STYLE.fill,
+        "line-width": ROUTE_STYLE.fillWidth,
+        "line-opacity": 0.98,
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
+    gl.addLayer({
+      id: "route-dash",
+      type: "line",
+      source: "route-line",
+      paint: {
+        "line-color": ROUTE_STYLE.dash,
+        "line-width": ROUTE_STYLE.dashWidth,
+        "line-opacity": 0.7,
+        "line-dasharray": [0.6, 2.2],
       },
       layout: { "line-cap": "round", "line-join": "round" },
     });
@@ -355,8 +487,6 @@ function createGlRouteLayer(gl, whenReady, api) {
         }
         driver.setLngLat([lon, lat]);
         driver.setRotationAlignment(pov ? "viewport" : "map");
-        // In 3D POV the map itself turns, so the arrow stays pointing
-        // up the screen. In Overview the arrow turns with the truck.
         driver.setRotation(pov ? 0 : Number.isFinite(heading) ? heading : 0);
         driver.getElement().classList.toggle("is-pov", pov);
       });
@@ -373,6 +503,7 @@ function createLeafletMap(element, view) {
   if (typeof L === "undefined") {
     throw new Error("Neither MapLibre nor Leaflet could start the map.");
   }
+  element.classList.add("leaflet-dark");
   const map = L.map(element, {
     zoomControl: false,
     attributionControl: true,
@@ -447,11 +578,11 @@ function createLeafletMap(element, view) {
     createRouteLayer() {
       return createLeafletRouteLayer(map);
     },
+    createHazardLayer() {
+      return createLeafletHazardLayer(map);
+    },
   };
-  map.on("locationerror", () => {
-    // app.js listens through api.on("locationerror").
-  });
-  const originalOn = api.on.bind(api);
+  map.on("locationerror", () => {});
   api.on = (name, fn) => {
     map.on(name, fn);
     return api;
@@ -471,8 +602,24 @@ function createLeafletRouteLayer(map) {
       driver = null;
       routeCoords = route.coordinates || [];
       const latlngs = routeCoords.map((point) => [point.lat, point.lon]);
-      L.polyline(latlngs, { color: "#4c1d95", weight: 10, opacity: 0.4, lineJoin: "round" }).addTo(group);
-      line = L.polyline(latlngs, { color: "#d946ef", weight: 6, opacity: 0.95, lineJoin: "round" }).addTo(group);
+      L.polyline(latlngs, {
+        color: ROUTE_STYLE.glow,
+        weight: 16,
+        opacity: 0.35,
+        lineJoin: "round",
+      }).addTo(group);
+      L.polyline(latlngs, {
+        color: ROUTE_STYLE.casing,
+        weight: 12,
+        opacity: 0.95,
+        lineJoin: "round",
+      }).addTo(group);
+      line = L.polyline(latlngs, {
+        color: ROUTE_STYLE.fill,
+        weight: 7,
+        opacity: 0.98,
+        lineJoin: "round",
+      }).addTo(group);
       L.marker(latlngs[0], { icon: endIcon("A", "#1f7a4d"), keyboard: false, zIndexOffset: 600 }).addTo(group);
       L.marker(latlngs[latlngs.length - 1], {
         icon: endIcon("B", "#b42318"),
@@ -515,6 +662,55 @@ function createLeafletRouteLayer(map) {
   };
 }
 
+function createLeafletHazardLayer(map) {
+  const group = L.layerGroup().addTo(map);
+  return {
+    setHazards(hazards, exits, selectedId, onSelect) {
+      group.clearLayers();
+      for (const hazard of hazards) {
+        if (hazard.category === "restricted_road" && hazard.geometry?.length >= 2) {
+          const line = L.polyline(
+            hazard.geometry.map((point) => [point.lat, point.lon]),
+            { color: "#ef4444", weight: 5, opacity: 0.9, dashArray: "8 7" }
+          );
+          line.on("click", (event) => {
+            L.DomEvent.stopPropagation(event);
+            onSelect(hazard);
+          });
+          line.addTo(group);
+        }
+        if (hazard.category === "low_clearance") {
+          const marker = L.marker([hazard.lat, hazard.lon], {
+            icon: L.divIcon({
+              className: "pin-wrap",
+              html: clearanceElement(hazard, selectedId).outerHTML,
+              iconSize: [72, 28],
+              iconAnchor: [36, 14],
+            }),
+            keyboard: true,
+          });
+          marker.on("click", (event) => {
+            L.DomEvent.stopPropagation(event);
+            onSelect(hazard);
+          });
+          marker.addTo(group);
+        }
+      }
+      for (const exit of exits || []) {
+        L.marker([exit.lat, exit.lon], {
+          icon: L.divIcon({
+            className: "pin-wrap",
+            html: exitElement(exit).outerHTML,
+            iconSize: [54, 22],
+            iconAnchor: [27, 11],
+          }),
+          keyboard: false,
+        }).addTo(group);
+      }
+    },
+  };
+}
+
 function renderLeafletMarkers(layer, places, selectedId, onSelect) {
   layer.clearLayers();
   const drawn = [];
@@ -537,9 +733,13 @@ function renderLeafletMarkers(layer, places, selectedId, onSelect) {
   }
 }
 
+function pinSize(category) {
+  return category.id === "truck_stop" ? 48 : 42;
+}
+
 function pinElement(category, place, selectedId) {
   const selected = place.id === selectedId ? " is-selected" : "";
-  const size = category.id === "truck_stop" ? 48 : 42;
+  const size = pinSize(category);
   const inner = category.glyph.startsWith("<")
     ? category.glyph
     : `<span class="pin-letter">${category.glyph}</span>`;
@@ -549,6 +749,22 @@ function pinElement(category, place, selectedId) {
   el.style.width = `${size}px`;
   el.style.height = `${size}px`;
   el.title = formatTitle(place);
+  return el;
+}
+
+function clearanceElement(hazard, selectedId) {
+  const selected = hazard.id === selectedId ? " is-selected" : "";
+  const badge = clearanceBadge(hazard.tags) || "LOW";
+  const el = document.createElement("div");
+  el.className = "pin-wrap";
+  el.innerHTML = `<span class="clearance-badge${selected}" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`;
+  return el;
+}
+
+function exitElement(exit) {
+  const el = document.createElement("div");
+  el.className = "pin-wrap";
+  el.innerHTML = `<span class="exit-badge">Exit ${escapeHtml(exit.tags.ref)}</span>`;
   return el;
 }
 
@@ -569,7 +785,7 @@ function spreadOut(place, drawn) {
 
 function pinIcon(category, place, selectedId) {
   const selected = place.id === selectedId ? " is-selected" : "";
-  const size = category.id === "truck_stop" ? 48 : 42;
+  const size = pinSize(category);
   const inner = category.glyph.startsWith("<")
     ? category.glyph
     : `<span class="pin-letter">${category.glyph}</span>`;
