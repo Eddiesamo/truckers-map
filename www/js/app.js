@@ -14,8 +14,10 @@ import {
   renderHazards,
   renderMarkers,
 } from "./map.js";
+import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
+import { formatPlace, placesAlongRoute } from "./places.js";
 
 const statusEl = document.querySelector("#status");
 const retryButton = document.querySelector("#retry-btn");
@@ -26,6 +28,9 @@ const locateButton = document.querySelector("#locate-btn");
 const layerRoot = document.querySelector("#layer-toggles");
 const layersButton = document.querySelector("#layers-btn");
 const layersDrawer = document.querySelector("#layers-drawer");
+const quickFilters = document.querySelector("#quick-filters");
+const routeStops = document.querySelector("#route-stops");
+const routeStopList = document.querySelector("#route-stop-list");
 
 const state = {
   layers: loadLayers(),
@@ -52,9 +57,13 @@ const nav = createNavUi({
   boundsToBbox,
   hideDetails,
   setStatus,
+  onRouteChange() {
+    paintRouteStops();
+  },
 });
 
 buildLayerButtons();
+buildQuickFilters();
 map.on("moveend", scheduleRefresh);
 map.on("click", () => {
   hideSearchResults();
@@ -82,10 +91,13 @@ retryButton.addEventListener("click", () => {
   refresh();
 });
 layersButton.addEventListener("click", () => {
+  hideSearchResults();
   const open = layersDrawer.hidden;
   layersDrawer.hidden = !open;
   layersButton.setAttribute("aria-expanded", String(open));
 });
+document.querySelector("#directions-btn").addEventListener("click", hideSearchResults);
+document.querySelector("#truck-btn").addEventListener("click", hideSearchResults);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     hideSearchResults();
@@ -156,8 +168,10 @@ function buildLayerButtons() {
           if (selected && !state.layers[selected.category]) hideDetails();
         }
         paintLayers();
+        paintQuickFilters();
         draw();
         updateStatus();
+        paintRouteStops();
       });
       layerRoot.appendChild(button);
     }
@@ -170,6 +184,53 @@ function paintLayers() {
     const on = Boolean(state.layers[button.dataset.cat]);
     button.classList.toggle("is-on", on);
     button.setAttribute("aria-pressed", String(on));
+  }
+}
+
+function buildQuickFilters() {
+  for (const button of quickFilters.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const id = button.dataset.quick;
+      state.layers[id] = !state.layers[id];
+      localStorage.setItem("truckers-map-layers", JSON.stringify(state.layers));
+      paintLayers();
+      paintQuickFilters();
+      draw();
+      updateStatus();
+      paintRouteStops();
+    });
+  }
+  paintQuickFilters();
+}
+
+function paintQuickFilters() {
+  for (const button of quickFilters.querySelectorAll("button")) {
+    const on = Boolean(state.layers[button.dataset.quick]);
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", String(on));
+  }
+}
+
+function paintRouteStops() {
+  const route = nav.currentRoute?.();
+  if (!route?.coordinates?.length || nav.isNavigating()) {
+    routeStops.hidden = true;
+    routeStopList.replaceChildren();
+    return;
+  }
+  const hits = placesAlongRoute(state.places, route.coordinates);
+  routeStops.hidden = hits.length === 0;
+  routeStopList.replaceChildren();
+  for (const hit of hits) {
+    const place = hit.place;
+    const button = document.createElement("button");
+    button.type = "button";
+    const name = formatPlace(place).title;
+    button.innerHTML = `<strong></strong><span></span>`;
+    button.querySelector("strong").textContent = name;
+    button.querySelector("span").textContent = `${formatDistance(hit.meters)} off route`;
+    button.addEventListener("click", () => selectFeature(place));
+    routeStopList.appendChild(button);
   }
 }
 
@@ -222,6 +283,7 @@ async function refresh() {
     state.loading = false;
     draw();
     updateStatus();
+    paintRouteStops();
   } catch (error) {
     if (error.name === "AbortError" || token !== state.token) return;
     state.loading = false;
@@ -294,7 +356,7 @@ function draw() {
 function updateStatus() {
   retryButton.hidden = !state.error;
   if (state.loading) {
-    setStatus("Looking up places in this area… this can take a few seconds.");
+    setStatus("Loading nearby stops…");
     return;
   }
   if (state.error) {
@@ -302,17 +364,17 @@ function updateStatus() {
     return;
   }
   if (areaIsTooWide(map.getZoom(), boundsToBbox(map.getBounds()))) {
-    setStatus(`Zoom in to load places. Places start at zoom ${MIN_ZOOM}.`);
+    setStatus("Zoom in to see truck stops and parking.");
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {
-    setStatus("All layers are off. Tap Layers to show places.");
+    setStatus("All layers are off. Tap a filter or Layers.");
     return;
   }
   const counts = countVisible();
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   if (total === 0) {
-    setStatus("Nothing tagged in this view. Try a highway, or zoom out one step.");
+    setStatus("No tagged stops in this view. Try a highway.");
     return;
   }
   const parts = [];
@@ -322,12 +384,12 @@ function updateStatus() {
   }
   let text = parts.join(" · ");
   if (state.reduced && state.layers.fuel) {
-    text += " · Full fuel list skipped — the data server was busy.";
+    text += " · Fuel list shortened.";
   } else if (state.mode === "trucks" && state.layers.fuel) {
-    text += " · Zoom in for all fuel.";
+    text += " · Zoom in for more fuel.";
   }
   if (map.getZoom() < 14 && state.layers.low_clearance) {
-    text += " · Zoom in for heights.";
+    text += " · Zoom in for bridge heights.";
   }
   setStatus(text);
 }
@@ -367,7 +429,7 @@ async function onSearch(event) {
       return;
     }
     showSearchResults(results);
-    setStatus("Pick a match below.");
+    setStatus("Pick a place, or navigate there.");
   } catch (error) {
     hideSearchResults();
     setStatus(error.message || "Search failed.");
@@ -378,6 +440,7 @@ function showSearchResults(results) {
   searchResults.replaceChildren();
   for (const result of results) {
     const item = document.createElement("li");
+    item.className = "search-hit";
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = result.label;
@@ -385,7 +448,15 @@ function showSearchResults(results) {
       hideSearchResults();
       goTo(result);
     });
-    item.appendChild(button);
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "search-go";
+    go.textContent = "Go";
+    go.addEventListener("click", () => {
+      hideSearchResults();
+      nav.navigateToPlace(result);
+    });
+    item.append(button, go);
     searchResults.appendChild(item);
   }
   searchResults.hidden = false;

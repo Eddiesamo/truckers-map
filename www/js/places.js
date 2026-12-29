@@ -67,6 +67,37 @@ export function elementToHazards(element) {
   }));
 }
 
+// Stops a driver can actually use on this run: truck stops, parking,
+// fuel, rest areas, and scales that sit close to the drawn route.
+export function placesAlongRoute(places, coordinates, options = {}) {
+  const categories = options.categories || ["truck_stop", "parking", "fuel", "rest_area", "weigh_station"];
+  const maxMeters = options.maxMeters ?? 3200;
+  const limit = options.limit ?? 5;
+  if (!places?.length || !coordinates?.length) return [];
+  const step = Math.max(1, Math.floor(coordinates.length / 80));
+  const samples = [];
+  for (let i = 0; i < coordinates.length; i += step) samples.push({ point: coordinates[i], index: i });
+  if (samples[samples.length - 1].index !== coordinates.length - 1) {
+    samples.push({ point: coordinates[coordinates.length - 1], index: coordinates.length - 1 });
+  }
+  const hits = [];
+  for (const place of places) {
+    if (!categories.includes(place.category)) continue;
+    let best = Infinity;
+    let along = 0;
+    for (const sample of samples) {
+      const meters = metersBetween(place, sample.point);
+      if (meters < best) {
+        best = meters;
+        along = sample.index;
+      }
+    }
+    if (best <= maxMeters) hits.push({ place, meters: best, along });
+  }
+  hits.sort((a, b) => a.along - b.along || a.meters - b.meters);
+  return hits.slice(0, limit);
+}
+
 export function metersBetween(a, b) {
   const earth = 6371000;
   const toRadians = (degrees) => (degrees * Math.PI) / 180;

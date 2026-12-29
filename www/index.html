@@ -32,8 +32,8 @@
 
       <form id="search-form" role="search">
         <label class="sr-only" for="search-input">Search for a city or address</label>
-        <input id="search-input" type="search" placeholder="City or address" enterkeyhint="search" autocomplete="off" autocapitalize="words">
-        <button type="submit">Search</button>
+        <input id="search-input" type="search" placeholder="Where to?" enterkeyhint="search" autocomplete="off" autocapitalize="words">
+        <button type="submit" id="search-submit" aria-label="Search">Search</button>
         <button type="button" id="directions-btn" aria-expanded="false" aria-controls="route-panel">Directions</button>
         <button type="button" id="truck-btn" aria-expanded="false" aria-controls="truck-panel">Truck</button>
         <button type="button" id="locate-btn" aria-label="Find my location">
@@ -45,6 +45,13 @@
       </form>
 
       <ul id="search-results" hidden></ul>
+      <div class="quick-filters" id="quick-filters" role="group" aria-label="Quick truck filters">
+        <button type="button" data-quick="truck_stop">Stops</button>
+        <button type="button" data-quick="parking">Parking</button>
+        <button type="button" data-quick="fuel">Fuel</button>
+        <button type="button" data-quick="weigh_station">Scales</button>
+        <button type="button" data-quick="rest_area">Rest</button>
+      </div>
     </header>
 
     <section id="nav-banner" class="nav-banner" hidden aria-live="polite">
@@ -127,6 +134,10 @@
           <input id="route-dest" type="text" placeholder="City, address, or a stop" autocomplete="off">
         </label>
       </div>
+      <div id="route-recents" class="route-recents" hidden>
+        <p>Recent</p>
+        <div id="route-recent-list"></div>
+      </div>
       <div class="route-actions">
         <button type="button" id="route-plan">Get directions</button>
         <button type="button" id="route-clear" hidden>Clear</button>
@@ -142,7 +153,11 @@
         <p id="route-warnings" class="hazard-warning" hidden></p>
         <div class="route-nav-actions">
           <button type="button" id="route-start-nav" hidden>Start Navigation</button>
-          <button type="button" id="route-simulate" hidden>Simulate</button>
+          <button type="button" id="route-simulate" hidden>Try without GPS</button>
+        </div>
+        <div id="route-stops" class="route-stops" hidden>
+          <p>Stops along this route</p>
+          <div id="route-stop-list"></div>
         </div>
         <button type="button" id="route-steps-toggle" hidden aria-expanded="false">Show turns</button>
         <ol id="route-steps" class="route-steps" hidden></ol>
@@ -226,7 +241,7 @@
           </div>
         </div>
         <div id="details-links" class="text-links"></div>
-        <p class="source">From OpenStreetMap. Missing tags usually mean “not filled in,” not “this place doesn’t have it.”</p>
+        <p class="source">Map data from OpenStreetMap. A missing detail usually means it was never tagged.</p>
       </div>
     </section>
   </div>
