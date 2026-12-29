@@ -5,7 +5,7 @@ import { CATEGORIES } from "./categories.js";
 import { DEBOUNCE_MS, DEFAULT_VIEW, MIN_ZOOM } from "./config.js";
 import { searchPlaces } from "./geocode.js";
 import { hideDetails, showDetails } from "./details.js";
-import { boundsToBbox, createMap, createRouteLayer, renderMarkers } from "./map.js";
+import { boundsToBbox, createMap, createMarkerLayer, createRouteLayer, renderMarkers } from "./map.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, loadPlaces, queryMode } from "./overpass.js";
 
@@ -30,7 +30,7 @@ const state = {
 };
 
 const map = createMap(document.querySelector("#map"), DEFAULT_VIEW);
-const markers = L.layerGroup().addTo(map);
+const markers = createMarkerLayer(map);
 const routeLayer = createRouteLayer(map);
 const nav = createNavUi({
   map,

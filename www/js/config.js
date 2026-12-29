@@ -102,6 +102,14 @@ export const SIMULATE_SPEEDUP = 12;
 // How often the simulator drops a fake GPS point.
 export const SIMULATE_TICK_MS = 250;
 
+// Free vector map style, no API key. If it fails, map.js falls back
+// to the OpenStreetMap picture tiles below.
+export const MAPLIBRE_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+
+// 3D driving camera: tilted forward, close on the truck.
+export const NAV_POV_PITCH = 58;
+export const NAV_POV_ZOOM = 17;
+
 export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 export const TILE_ATTRIBUTION =

@@ -17,9 +17,14 @@ import {
   formatDuration,
   formatEtaClock,
   formatManeuver,
+  formatSpeedMph,
   pointAtDistance,
   progressAlongRoute,
+  routeCruiseMps,
   routeLengthMeters,
+  routeProgressRatio,
+  speedFromFixes,
+  streetLabel,
   voicePrompt,
 } from "./nav.js";
 import { pickBestPlace } from "./geocode.js";
@@ -71,6 +76,12 @@ export function createNavUi(options) {
   const navInstruction = document.querySelector("#nav-instruction");
   const navRemaining = document.querySelector("#nav-remaining");
   const navEta = document.querySelector("#nav-eta");
+  const navRoad = document.querySelector("#nav-road");
+  const navRoadBar = document.querySelector("#nav-road-bar");
+  const navRoadBarName = document.querySelector("#nav-road-bar-name");
+  const navProgressBar = document.querySelector("#nav-progress-bar");
+  const navSpeed = document.querySelector("#nav-speed");
+  const navSpeedValue = document.querySelector("#nav-speed-value");
   const navBar = document.querySelector("#nav-bar");
   const overviewButton = document.querySelector("#nav-overview");
   const followButton = document.querySelector("#nav-follow");
@@ -98,6 +109,7 @@ export function createNavUi(options) {
     lastRerouteAt: 0,
     spoken: new Set(),
     lastFix: null,
+    lastSpeedFix: null,
     planToken: 0,
   };
 
@@ -151,10 +163,17 @@ export function createNavUi(options) {
   endButton.addEventListener("click", () => stopNavigation());
 
   map.on("dragstart", () => {
+    // MapLibre can fire dragstart while the 3D camera is easing.
+    // Only a real finger/mouse drag should leave follow mode.
+    if (map.engine === "maplibre" && map.hadUserGesture && !map.hadUserGesture()) return;
     if (state.navigating && !state.ignoreCamera) enterFreeView();
   });
   map.on("zoomend", () => {
     if (!state.navigating || state.ignoreCamera) return;
+    // Overview fitBounds and 3D follow both change zoom without a
+    // finger on the map. Only a real zoom gesture should leave the
+    // current camera mode.
+    if (map.engine === "maplibre" && map.hadUserGesture && !map.hadUserGesture()) return;
     if (state.camera === "close" && cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
       enterFreeView();
     } else if (state.camera === "overview") {
@@ -178,7 +197,7 @@ export function createNavUi(options) {
     const close = state.camera === "close";
     overviewButton.setAttribute("aria-pressed", String(state.camera === "overview"));
     followButton.setAttribute("aria-pressed", String(close));
-    followButton.textContent = close ? "Following" : "Recenter";
+    followButton.textContent = close ? "3D POV" : "Recenter";
   }
 
   function driverLatLng() {
@@ -209,7 +228,9 @@ export function createNavUi(options) {
     const at = driverLatLng();
     if (!at) return;
     lockCamera();
-    map.setView(at, NAV_FOLLOW_ZOOM, { animate: true });
+    const heading = state.lastFix?.heading ?? 0;
+    if (map.setPov) map.setPov(at[0], at[1], heading, { animate: true });
+    else map.setView(at, NAV_FOLLOW_ZOOM, { animate: true });
   }
 
   function enterOverview() {
@@ -407,6 +428,8 @@ export function createNavUi(options) {
     document.body.classList.add("nav-mode");
     banner.hidden = false;
     navBar.hidden = false;
+    navSpeed.hidden = false;
+    navRoadBar.hidden = false;
     topbar.hidden = true;
     bottombar.hidden = true;
     paintCamera();
@@ -430,6 +453,8 @@ export function createNavUi(options) {
           lat: position.coords.latitude,
           lon: position.coords.longitude,
           heading: position.coords.heading,
+          speedMps: position.coords.speed,
+          time: position.timestamp || Date.now(),
         });
       },
       () => {
@@ -453,7 +478,12 @@ export function createNavUi(options) {
     state.simProgress += metersPerSecond * (SIMULATE_TICK_MS / 1000);
     const point = pointAtDistance(state.route.coordinates, state.simProgress);
     if (!point) return;
-    onFix(point);
+    onFix({
+      ...point,
+      // Show the route's normal driving speed, not the sped-up demo.
+      speedMps: routeCruiseMps(state.route),
+      time: Date.now(),
+    });
     if (state.simProgress >= length) {
       speak("You have arrived.");
       stopSimulationClock();
@@ -474,22 +504,29 @@ export function createNavUi(options) {
     const progress = progressAlongRoute(fix, state.route, { offRouteMeters: OFF_ROUTE_METERS });
     const arrowHeading = heading ?? progress.heading;
     const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
-    routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading);
+    const pov = state.camera === "close" && map.supports3d;
+    routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading, { pov });
     if (state.camera === "close") {
       // If the driver already zoomed out, leave the wider view alone
-      // until they tap Recenter.
-      if (cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
+      // until they tap Recenter. Also pause follow while a finger or
+      // wheel is on the map, otherwise the 3D camera would snap back
+      // before zoomend can notice the zoom-out.
+      if (map.hadUserGesture && map.hadUserGesture() && map.engine === "maplibre") {
+        // Wait for dragstart / zoomend to decide.
+      } else if (!map.supports3d && cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
         enterFreeView();
+      } else if (map.setPov) {
+        map.setPov(drawAt.lat, drawAt.lon, arrowHeading, { animate: false });
       } else {
         map.setView([drawAt.lat, drawAt.lon], NAV_FOLLOW_ZOOM, { animate: false });
       }
     }
-    paintBanner(progress);
+    paintBanner(progress, fix);
     maybeSpeak(progress);
     if (!state.simulating) maybeReroute(fix, progress);
   }
 
-  function paintBanner(progress) {
+  function paintBanner(progress, fix) {
     const upcoming = progress.nextStep && progress.currentStep?.maneuverType !== "arrive"
       ? progress.nextStep
       : progress.currentStep;
@@ -501,8 +538,23 @@ export function createNavUi(options) {
     navInstruction.textContent = progress.offRoute
       ? "Off route — recalculating if you stay off the line."
       : formatManeuver(showStep || {});
-    navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
-    navEta.textContent = `ETA ${formatEtaClock(progress.remainingSeconds)}`;
+    navRemaining.textContent = `${formatDistance(progress.remainingMeters)} to go`;
+    navEta.textContent = formatEtaClock(progress.remainingSeconds);
+    const road = streetLabel(progress.currentStep) || "On route";
+    navRoad.textContent = road;
+    navRoadBarName.textContent = road;
+    const ratio = routeProgressRatio(progress.remainingMeters, state.route.distanceMeters);
+    navProgressBar.style.width = `${Math.round(ratio * 100)}%`;
+    let speedMps = Number(fix?.speedMps);
+    if (!Number.isFinite(speedMps) || speedMps < 0) {
+      speedMps = speedFromFixes(state.lastSpeedFix, {
+        lat: fix.lat,
+        lon: fix.lon,
+        time: fix.time || Date.now(),
+      });
+    }
+    navSpeedValue.textContent = formatSpeedMph(speedMps);
+    state.lastSpeedFix = { lat: fix.lat, lon: fix.lon, time: fix.time || Date.now() };
   }
 
   function maybeSpeak(progress) {
@@ -570,9 +622,18 @@ export function createNavUi(options) {
     document.body.classList.remove("nav-mode");
     banner.hidden = true;
     navBar.hidden = true;
+    navSpeed.hidden = true;
+    navRoadBar.hidden = true;
     topbar.hidden = false;
     bottombar.hidden = false;
     routeLayer.hideDriver();
+    if (map.setView && state.lastFix) {
+      map.setView([state.lastFix.lat, state.lastFix.lon], Math.max(map.getZoom(), 13), {
+        animate: true,
+        pitch: 0,
+        bearing: 0,
+      });
+    }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     if (keepRoute && state.route) {
       panel.hidden = false;

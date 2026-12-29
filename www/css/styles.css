@@ -582,17 +582,31 @@ input:focus-visible {
   top: calc(10px + env(safe-area-inset-top));
   left: 12px;
   right: 12px;
-  background: var(--bg-soft);
-  color: var(--text);
-  border-radius: var(--radius);
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  background: transparent;
+  color: #142033;
+  padding: 0;
+}
+
+.nav-maneuver,
+.nav-trip,
+.nav-speed,
+.nav-road-bar {
+  background: rgba(255, 255, 255, 0.94);
+  color: #142033;
+  border-radius: 16px;
   box-shadow: var(--shadow);
-  padding: 14px;
 }
 
 .nav-maneuver {
   display: flex;
   gap: 12px;
   align-items: center;
+  padding: 12px;
+  flex: 0 1 320px;
+  min-width: 220px;
 }
 
 .nav-icon {
@@ -615,17 +629,86 @@ input:focus-visible {
 
 #nav-instruction {
   margin: 4px 0 0;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.25;
 }
 
-.nav-stats {
+.nav-trip {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 10px;
-  color: var(--muted);
-  font-weight: 700;
+  padding: 12px 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nav-road { flex: 1; min-width: 0; }
+
+#nav-road {
+  display: block;
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-progress {
+  margin-top: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #d7e0ea;
+  overflow: hidden;
+}
+
+#nav-progress-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #16a34a;
+}
+
+.nav-stats {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  color: #1d4ed8;
+  font-weight: 800;
+}
+
+#nav-eta { font-size: 22px; color: #142033; }
+
+.nav-speed {
+  position: absolute;
+  z-index: 900;
+  left: 12px;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border-radius: 50%;
+}
+
+#nav-speed-value {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.nav-speed span { font-size: 13px; font-weight: 700; }
+
+.nav-road-bar {
+  position: absolute;
+  z-index: 900;
+  left: 108px;
+  right: 12px;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  font-weight: 800;
 }
 
 .nav-bar {
@@ -666,6 +749,23 @@ input:focus-visible {
   border-right: 10px solid transparent;
   border-bottom: 24px solid #1f6feb;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.driver-marker.is-pov .driver-arrow {
+  border-left-width: 18px;
+  border-right-width: 18px;
+  border-bottom-width: 40px;
+  border-bottom-color: #38bdf8;
+}
+
+.maplibregl-canvas { outline: none; }
+
+.maplibregl-ctrl-top-right {
+  top: calc(86px + env(safe-area-inset-top));
+}
+
+body.nav-mode .maplibregl-ctrl-top-right {
+  top: calc(132px + env(safe-area-inset-top));
 }
 
 body.nav-mode .leaflet-top.leaflet-right {
@@ -710,7 +810,19 @@ body.nav-mode .details { display: none; }
   #directions-btn { padding: 0 10px; }
   #search-form { flex-wrap: wrap; }
   #search-input { flex: 1 1 100%; }
-  body.route-open .leaflet-top.leaflet-right { display: none; }
+  body.route-open .leaflet-top.leaflet-right,
+  body.route-open .maplibregl-ctrl-top-right { display: none; }
+  .nav-banner { flex-direction: column; }
+  .nav-maneuver { flex: 1 1 auto; min-width: 0; }
+  .nav-speed { bottom: calc(168px + env(safe-area-inset-bottom)); }
+  .nav-road-bar {
+    left: 108px;
+    right: 12px;
+    bottom: calc(168px + env(safe-area-inset-bottom));
+  }
+  .maplibregl-ctrl-top-right {
+    top: calc(196px + env(safe-area-inset-top));
+  }
 }
 
 @media (min-width: 900px) {
@@ -718,11 +830,19 @@ body.nav-mode .details { display: none; }
     right: auto;
     width: min(860px, calc(100% - 90px));
   }
-  .route-panel,
-  .nav-banner,
-  .nav-bar {
+  .route-panel {
     right: auto;
     width: min(520px, 46vw);
+  }
+  .nav-banner,
+  .nav-bar {
+    right: 12px;
+    width: auto;
+  }
+  .nav-road-bar {
+    left: 108px;
+    right: 12px;
+    width: auto;
   }
   .nav-bar button { flex: 1 1 calc(25% - 8px); }
   .bottombar {

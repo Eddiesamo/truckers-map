@@ -44,7 +44,7 @@ node --test tests/places.test.mjs tests/nav.test.mjs
 | `www/js/places.js` | How a map dot is named, and what the place card shows |
 | `www/js/overpass.js` | Downloads places for the area you are looking at, and remembers them |
 | `www/js/geocode.js` | The city/address search |
-| `www/js/map.js` | The Leaflet map and the colored dots |
+| `www/js/map.js` | The map, colored dots, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |
 | `www/js/routing.js` | Fetches a driving route. Swap this file (or the knobs in config.js) for truck routing later |
@@ -53,7 +53,8 @@ node --test tests/places.test.mjs tests/nav.test.mjs
 | `www/sw.js` | Saves the app shell on the phone so the page opens offline |
 | `www/manifest.webmanifest` | Name and icons for “Add to Home Screen” |
 | `www/icons/` | Home-screen icons. Regenerate them with `scripts/make-icons.py` |
-| `www/vendor/leaflet/` | The map library, stored in the project so it works offline |
+| `www/vendor/leaflet/` | Flat-map fallback library, stored in the project so it works offline |
+| `www/vendor/maplibre/` | MapLibre GL JS, used for the tilted 3D driving view |
 | `capacitor.config.json` | Settings for a later iOS/Android wrap. Not used by the website |
 | `tests/places.test.mjs` | Checks that the Dallas and I-40 tag examples are classified correctly |
 | `tests/nav.test.mjs` | Checks turn text, miles/ETA math, step progress, and off-route detection |
@@ -113,7 +114,7 @@ This version can plan a drive and follow it turn by turn. It is a first navigati
 1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
 2. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
 3. **Get directions** draws the route, fits the map, and shows miles and drive time. **Show turns** opens the step list.
-4. **Start Navigation** uses live GPS: a top banner with the next turn, distance, remaining miles, and ETA; a driver arrow; optional voice (the browser’s built-in speech). The map starts close on the truck. **Overview** zooms out to the whole route. **Recenter** brings the close follow view back. You can also pinch or use +/− to look around, then Recenter. If you leave the line, the app asks for a new route from where you are.
+4. **Start Navigation** uses live GPS and a 3D driving view: the map tilts and turns so the road runs up the screen, with the truck arrow in the lower third. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same 3D camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
 5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
 
 The route panel always says **Standard car route — truck restrictions coming next.** The public routing server does not know about low bridges, weight limits, hazmat, or designated truck routes. Do not treat this line as a truck-safe path.
@@ -140,7 +141,7 @@ The installed icon uses `www/manifest.webmanifest` and the pictures in `www/icon
 
 `localhost` counts as a secure page, so you can try the install from a phone on the same Wi-Fi only if you serve the site over HTTPS. Plain `http://192.168.x.x` will load the map but iOS will not treat it as an installable app.
 
-When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v3` to `v4`). Phones drop the old saved files on the next visit.
+When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v4` to `v5`). Phones drop the old saved files on the next visit.
 
 ## Path to the App Store and Google Play
 
@@ -201,4 +202,4 @@ Limits to expect:
 
 ## Credits
 
-Map display uses [Leaflet](https://leafletjs.com/) (BSD 2-Clause, in `www/vendor/leaflet/`). Map data and tiles are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Map display uses [MapLibre GL JS](https://maplibre.org/) (BSD 3-Clause, in `www/vendor/maplibre/`) and, if 3D is unavailable, [Leaflet](https://leafletjs.com/) (BSD 2-Clause, in `www/vendor/leaflet/`). The default 3D map style is [OpenFreeMap](https://openfreemap.org/). Map data and tiles are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
