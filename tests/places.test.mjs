@@ -242,7 +242,8 @@ test("zoom and span decide whether to ask for data", () => {
   assert.equal(areaIsTooWide(13, small), false);
   assert.equal(areaIsTooWide(13, huge), true);
   assert.equal(queryMode(12, small), "trucks");
-  assert.equal(queryMode(13, small), "all");
+  assert.equal(queryMode(13, small), "trucks");
+  assert.equal(queryMode(14, small), "all");
   assert.equal(queryMode(14, huge), "trucks");
 });
 

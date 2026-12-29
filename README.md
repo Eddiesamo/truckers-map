@@ -108,7 +108,7 @@ Other easy edits:
 - **A dot** opens a dark card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps. A low bridge or restricted road opens a warning card with the tagged height or truck ban instead.
 - **Directions** plans a drive from a start (your location, or a city/address) to a destination. **Navigate here** on a place card fills the destination for you.
 
-Below zoom 13, Fuel only shows stations someone tagged as diesel. Zoom in and Fuel shows every gas station. Many US stations sell diesel and never got that tag, so “no Diesel chip” does not mean “no diesel.”
+Below zoom 14, Fuel only shows stations someone tagged as diesel. Zoom in and Fuel shows every gas station. Many US stations sell diesel and never got that tag, so “no Diesel chip” does not mean “no diesel.”
 
 ## Navigation
 

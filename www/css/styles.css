@@ -188,6 +188,7 @@ button { cursor: pointer; }
 .bottombar {
   bottom: calc(10px + env(safe-area-inset-bottom));
   padding: 10px;
+  background: #10161c;
 }
 
 .layers-bar {
@@ -214,6 +215,9 @@ button { cursor: pointer; }
   margin-top: 10px;
   max-height: min(42vh, 360px);
   overflow: auto;
+  background: #10161c;
+  border-radius: 12px;
+  padding: 4px;
 }
 
 .layer-group {

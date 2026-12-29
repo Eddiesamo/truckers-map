@@ -354,6 +354,16 @@ function createGlHazardLayer(gl, whenReady) {
         gl.getSource("restricted-roads").setData(hazardLineData(hazards));
         for (const marker of markers) marker.remove();
         markers = [];
+        // Draw exits first so low-clearance badges stay on top and
+        // remain tappable when they share an interchange.
+        for (const exit of exits || []) {
+          const el = exitElement(exit);
+          markers.push(
+            new maplibregl.Marker({ element: el, anchor: "center" })
+              .setLngLat([exit.lon, exit.lat])
+              .addTo(gl)
+          );
+        }
         for (const hazard of hazards) {
           if (hazard.category !== "low_clearance") continue;
           const el = clearanceElement(hazard, selectedId);
@@ -363,15 +373,7 @@ function createGlHazardLayer(gl, whenReady) {
           });
           markers.push(
             new maplibregl.Marker({ element: el, anchor: "center" })
-              .setLngLat([hazard.lon, hazard.lat + 0.00018])
-              .addTo(gl)
-          );
-        }
-        for (const exit of exits || []) {
-          const el = exitElement(exit);
-          markers.push(
-            new maplibregl.Marker({ element: el, anchor: "center" })
-              .setLngLat([exit.lon, exit.lat])
+              .setLngLat([hazard.lon, hazard.lat + 0.00028])
               .addTo(gl)
           );
         }
@@ -704,22 +706,6 @@ function createLeafletHazardLayer(map) {
           });
           line.addTo(group);
         }
-        if (hazard.category === "low_clearance") {
-          const marker = L.marker([hazard.lat, hazard.lon], {
-            icon: L.divIcon({
-              className: "pin-wrap",
-              html: clearanceElement(hazard, selectedId).outerHTML,
-              iconSize: [72, 28],
-              iconAnchor: [36, 14],
-            }),
-            keyboard: true,
-          });
-          marker.on("click", (event) => {
-            L.DomEvent.stopPropagation(event);
-            onSelect(hazard);
-          });
-          marker.addTo(group);
-        }
       }
       for (const exit of exits || []) {
         L.marker([exit.lat, exit.lon], {
@@ -731,6 +717,24 @@ function createLeafletHazardLayer(map) {
           }),
           keyboard: false,
         }).addTo(group);
+      }
+      for (const hazard of hazards) {
+        if (hazard.category !== "low_clearance") continue;
+        const marker = L.marker([hazard.lat + 0.00028, hazard.lon], {
+          icon: L.divIcon({
+            className: "pin-wrap",
+            html: clearanceElement(hazard, selectedId).outerHTML,
+            iconSize: [72, 28],
+            iconAnchor: [36, 14],
+          }),
+          keyboard: true,
+          zIndexOffset: 500,
+        });
+        marker.on("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          onSelect(hazard);
+        });
+        marker.addTo(group);
       }
     },
   };

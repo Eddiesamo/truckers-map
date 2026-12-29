@@ -17,7 +17,8 @@ export const MIN_ZOOM = 12;
 
 // At this zoom and closer, Fuel includes every gas station.
 // Farther out, Fuel only includes stations explicitly tagged diesel.
-export const ALL_FUEL_ZOOM = 13;
+// Zoom 14 keeps the default highway view from filling up with car pumps.
+export const ALL_FUEL_ZOOM = 14;
 
 // A very wide monitor can still cover most of a city at zoom 13.
 // Past this span (in degrees) we use the lighter truck query.
