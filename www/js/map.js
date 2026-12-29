@@ -20,6 +20,7 @@ import {
   darkPlaceholderStyle,
   rasterFallbackStyle,
   ROUTE_STYLE,
+  ROUTE_WIDTHS,
 } from "./map-style.js";
 import { escapeHtml, metersBetween } from "./places.js";
 
@@ -146,7 +147,7 @@ async function createMapLibreMap(element, view) {
   gl.on("zoomend", (event) => emit("zoomend", event));
   gl.on("error", (event) => {
     const message = String(event?.error?.message || event?.error || "");
-    if (!rasterFallback && /style|Failed to fetch|AJAX|glyph|sprite/i.test(message)) {
+    if (!rasterFallback && /style|Failed to fetch|AJAX|glyph|sprite|unknown property|layers\[/i.test(message)) {
       rasterFallback = true;
       element.classList.add("map-raster-dark");
       try {
@@ -219,7 +220,7 @@ async function createMapLibreMap(element, view) {
         const bounds = new maplibregl.LngLatBounds();
         for (const point of coordinates) bounds.extend([point.lon, point.lat]);
         gl.fitBounds(bounds, {
-          padding: { top: 120, bottom: 170, left: 48, right: 48 },
+          padding: { top: 150, bottom: 210, left: 56, right: 56 },
           maxZoom: 14,
           pitch: 0,
           bearing: 0,
@@ -381,7 +382,29 @@ function createGlHazardLayer(gl, whenReady) {
 
 function createGlRouteLayer(gl, whenReady, api) {
   let driver = null;
+  let ends = [];
   let routeCoords = [];
+
+  function clearEnds() {
+    for (const marker of ends) marker.remove();
+    ends = [];
+  }
+
+  function addEnds(coordinates) {
+    clearEnds();
+    if (!coordinates.length) return;
+    const start = coordinates[0];
+    const finish = coordinates[coordinates.length - 1];
+    for (const [point, letter, color] of [
+      [start, "A", "#1f7a4d"],
+      [finish, "B", "#b42318"],
+    ]) {
+      const el = document.createElement("div");
+      el.className = "pin-wrap";
+      el.innerHTML = `<span class="route-end" style="background:${color}">${letter}</span>`;
+      ends.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([point.lon, point.lat]).addTo(gl));
+    }
+  }
 
   function ensureLayers() {
     if (gl.getSource("route-line")) return;
@@ -395,7 +418,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       source: "route-line",
       paint: {
         "line-color": ROUTE_STYLE.glow,
-        "line-width": ROUTE_STYLE.glowWidth,
+        "line-width": ROUTE_WIDTHS.glow,
         "line-opacity": ROUTE_STYLE.glowOpacity,
         "line-blur": ROUTE_STYLE.glowBlur,
       },
@@ -407,7 +430,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       source: "route-line",
       paint: {
         "line-color": ROUTE_STYLE.casing,
-        "line-width": ROUTE_STYLE.casingWidth,
+        "line-width": ROUTE_WIDTHS.casing,
         "line-opacity": 0.95,
       },
       layout: { "line-cap": "round", "line-join": "round" },
@@ -418,7 +441,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       source: "route-line",
       paint: {
         "line-color": ROUTE_STYLE.fill,
-        "line-width": ROUTE_STYLE.fillWidth,
+        "line-width": ROUTE_WIDTHS.fill,
         "line-opacity": 0.98,
       },
       layout: { "line-cap": "round", "line-join": "round" },
@@ -429,7 +452,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       source: "route-line",
       paint: {
         "line-color": ROUTE_STYLE.dash,
-        "line-width": ROUTE_STYLE.dashWidth,
+        "line-width": ROUTE_WIDTHS.dash,
         "line-opacity": 0.7,
         "line-dasharray": [0.6, 2.2],
       },
@@ -457,6 +480,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       whenReady(() => {
         ensureLayers();
         gl.getSource("route-line").setData(lineData(routeCoords));
+        addEnds(routeCoords);
       });
     },
     fit() {
@@ -466,6 +490,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       routeCoords = [];
       whenReady(() => {
         if (gl.getSource("route-line")) gl.getSource("route-line").setData(emptyLine());
+        clearEnds();
       });
       this.hideDriver();
     },
@@ -769,7 +794,7 @@ function exitElement(exit) {
 }
 
 function formatTitle(place) {
-  return place.tags.name || place.tags.brand || place.tags.operator || "Place";
+  return place.tags.name || place.tags.brand || place.tags.operator || categoryById(place.category)?.label || "Place";
 }
 
 function spreadOut(place, drawn) {

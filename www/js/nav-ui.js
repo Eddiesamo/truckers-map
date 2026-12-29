@@ -129,6 +129,9 @@ export function createNavUi(options) {
     planFromInputs();
   });
   for (const input of [startInput, destInput]) {
+    input.addEventListener("focus", () => {
+      input.select();
+    });
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();

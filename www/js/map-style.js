@@ -51,6 +51,15 @@ export const ROUTE_STYLE = {
   dashWidth: 2.4,
 };
 
+// Close 3D driving zoom makes a fixed 8px line look thin next to
+// the amber interstates. These grow with zoom.
+export const ROUTE_WIDTHS = {
+  glow: ["interpolate", ["linear"], ["zoom"], 10, 14, 14, 20, 17, 28, 20, 34],
+  casing: ["interpolate", ["linear"], ["zoom"], 10, 10, 14, 15, 17, 22, 20, 28],
+  fill: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 11, 17, 16, 20, 22],
+  dash: ["interpolate", ["linear"], ["zoom"], 10, 1.8, 17, 3.2, 20, 4],
+};
+
 export const ROAD_HIERARCHY = [
   { id: "motorway", fill: MAP_THEME.motorway, casing: MAP_THEME.motorwayCasing, widthFactor: 1.38 },
   { id: "trunk", fill: MAP_THEME.trunk, casing: MAP_THEME.trunkCasing, widthFactor: 1.24 },
@@ -215,10 +224,14 @@ function recolorLand(layer) {
   if (id === "landuse_residential") setPaint(layer, "fill-color", MAP_THEME.landAlt);
   if (id.startsWith("landuse_")) setPaint(layer, "fill-color", MAP_THEME.landAlt);
   if (id === "water") setPaint(layer, "fill-color", MAP_THEME.water);
-  if (id.startsWith("waterway")) setPaint(layer, "line-color", MAP_THEME.waterway);
+  // waterway_line_label is a symbol layer. Painting line-color on it
+  // makes MapLibre reject the whole style and the map stays blank.
+  if (id.startsWith("waterway") && layer.type === "line") {
+    setPaint(layer, "line-color", MAP_THEME.waterway);
+  }
   if (id.startsWith("aeroway")) {
     if (layer.type === "fill") setPaint(layer, "fill-color", "#222c36");
-    else setPaint(layer, "line-color", "#3a4652");
+    else if (layer.type === "line") setPaint(layer, "line-color", "#3a4652");
   }
   if (id === "building") {
     setPaint(layer, "fill-color", MAP_THEME.building);

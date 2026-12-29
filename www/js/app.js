@@ -255,9 +255,19 @@ function visibleHazards() {
 }
 
 function visibleExits() {
-  if (map.getZoom() < 13) return [];
+  // Exit badges wait until zoom 14. Closer in, keep one badge per
+  // exit number so 418A on both sides of the freeway does not stack.
+  if (map.getZoom() < 14) return [];
   const bounds = map.getBounds().pad(0.02);
-  return state.exits.filter((exit) => bounds.contains([exit.lat, exit.lon]));
+  const kept = [];
+  for (const exit of state.exits) {
+    if (!bounds.contains([exit.lat, exit.lon])) continue;
+    const duplicate = kept.find(
+      (other) => other.tags.ref === exit.tags.ref && Math.abs(other.lat - exit.lat) < 0.01 && Math.abs(other.lon - exit.lon) < 0.01
+    );
+    if (!duplicate) kept.push(exit);
+  }
+  return kept;
 }
 
 function selectFeature(place) {

@@ -6,6 +6,7 @@ import {
   MAP_THEME,
   ROAD_HIERARCHY,
   ROUTE_STYLE,
+  ROUTE_WIDTHS,
   roadPaintFor,
   roadWidthAt,
   STYLE_LAYER_IDS,
@@ -17,6 +18,13 @@ function stubStyle() {
     layers: [
       { id: "background", type: "background", paint: { "background-color": "#f8f4f0" } },
       { id: "water", type: "fill", paint: { "fill-color": "rgb(158,189,255)" } },
+      {
+        id: "waterway_line_label",
+        type: "symbol",
+        layout: { "text-field": ["get", "name"] },
+        paint: { "text-color": "#74aee9" },
+      },
+      { id: "waterway_river", type: "line", paint: { "line-color": "#a0c8f0" } },
       { id: "park", type: "fill", paint: { "fill-color": "#d8e8c8" } },
       {
         id: "road_motorway_casing",
@@ -94,6 +102,9 @@ test("commercial style turns land and water into a dark driving theme", () => {
   assert.equal(background.paint["background-color"], MAP_THEME.land);
   assert.equal(water.paint["fill-color"], MAP_THEME.water);
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
+  const waterLabel = style.layers.find((layer) => layer.id === "waterway_line_label");
+  assert.equal(waterLabel.paint["line-color"], undefined);
+  assert.equal(style.layers.find((layer) => layer.id === "waterway_river").paint["line-color"], MAP_THEME.waterway);
 });
 
 test("road hierarchy keeps interstates thicker and brighter than local streets", () => {
@@ -122,4 +133,7 @@ test("the active route uses a thick cyan line with a dark casing", () => {
   assert.ok(ROUTE_STYLE.fillWidth >= 8);
   assert.ok(ROUTE_STYLE.casingWidth > ROUTE_STYLE.fillWidth);
   assert.ok(ROUTE_STYLE.glowWidth > ROUTE_STYLE.casingWidth);
+  assert.equal(ROUTE_WIDTHS.fill[0], "interpolate");
+  const fillAtPov = ROUTE_WIDTHS.fill[ROUTE_WIDTHS.fill.indexOf(17) + 1];
+  assert.ok(fillAtPov >= 16);
 });
