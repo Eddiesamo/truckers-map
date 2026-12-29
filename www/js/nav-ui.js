@@ -616,9 +616,10 @@ export function createNavUi(options) {
     navInstruction.textContent = progress.offRoute
       ? "Off route — recalculating if you stay off the line."
       : formatManeuver(showStep || {});
-    const thenStep = progress.nextStep && progress.nextStep !== showStep ? progress.nextStep : null;
-    navThen.hidden = !thenStep || progress.arrived;
-    navThen.textContent = thenStep ? `Then ${formatManeuver(thenStep)}` : "";
+    const showIndex = state.route.steps.indexOf(showStep);
+    const thenStep = showIndex >= 0 ? state.route.steps[showIndex + 1] : null;
+    navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
+    navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
     navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
     navEta.textContent = `ETA ${formatEtaClock(progress.remainingSeconds)}`;
     const ratio = routeProgressRatio(progress.remainingMeters, state.route.distanceMeters);
@@ -663,7 +664,10 @@ export function createNavUi(options) {
     lookupSpeedLimit(fix.lat, fix.lon, roadName, { signal: controller.signal })
       .then((limit) => {
         if (!state.navigating) return;
-        state.speedLimit = limit;
+        // Keep the last posted limit if this lookup found no tag.
+        // A blank sign every few seconds is worse than a slightly
+        // stale limit on the same highway.
+        if (limit) state.speedLimit = limit;
         paintLimit();
       })
       .catch(() => {});
@@ -822,10 +826,12 @@ export function createNavUi(options) {
 
 function maneuverSvg(icon) {
   const paths = {
-    left: "M18 6v8H9l3-3-1.4-1.4L5.2 15l5.4 5.4L12 19l-3-3h11V6z",
-    right: "M6 6v8h9l-3-3 1.4-1.4L18.8 15l-5.4 5.4L12 19l3-3H4V6z",
-    "slight-left": "M16 5 8 13v-3H6v8h8v-2h-3l8-8z",
-    "slight-right": "M8 5l8 8v-3h2v8H10v-2h3L5 8z",
+    left: "M4 11h9.2L10 7.8 11.4 6.4 18.8 13.8 11.4 21.2 10 19.8 13.2 16.6H4z",
+    right: "M20 11h-9.2L14 7.8 12.6 6.4 5.2 13.8 12.6 21.2 14 19.8 10.8 16.6H20z",
+    "slight-left": "M12 21V11.2L8.6 14.6 7.2 13.2 13 7.4l1.4 1.4L12.2 11H16v2h-4v8z",
+    "slight-right": "M12 21V11.2l3.4 3.4 1.4-1.4L11 7.4 9.6 8.8 11.8 11H8v2h4v8z",
+    "fork-left": "M12 21V12L7.5 7.5 9 6l4.2 4.2V4h2v8.5L19 8.2 20.4 9.6 15 15v6z",
+    "fork-right": "M12 21V12l4.5-4.5L15 6l-4.2 4.2V4h-2v8.5L5 8.2 3.6 9.6 9 15v6z",
     straight: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
     depart: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
     arrive: "M12 3a7 7 0 0 0-7 7c0 5.2 7 11 7 11s7-5.8 7-11a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 7a2.5 2.5 0 0 1 0 5.5z",

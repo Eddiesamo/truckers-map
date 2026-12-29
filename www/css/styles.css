@@ -1014,8 +1014,13 @@ body.nav-mode .details { display: none; }
   .nav-maneuver { min-width: 0; }
   .truck-panel { top: calc(196px + env(safe-area-inset-top)); }
   .truck-grid { grid-template-columns: 1fr; }
-  #nav-distance { font-size: 34px; }
-  .nav-icon { width: 72px; height: 72px; }
+  #nav-distance { font-size: 32px; }
+  #nav-street { font-size: 16px; }
+  #nav-instruction { font-size: 14px; }
+  .nav-icon { width: 64px; height: 64px; }
+  .nav-maneuver, .nav-trip { padding: 10px; }
+  .nav-speed, .nav-limit { width: 58px; height: 58px; }
+  #nav-eta { font-size: 18px; }
   .maplibregl-ctrl-top-right {
     top: calc(196px + env(safe-area-inset-top));
   }
