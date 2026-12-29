@@ -1113,7 +1113,13 @@ body.nav-mode .truck-panel {
 }
 
 .maplibregl-ctrl-group button {
+  width: 48px;
+  height: 48px;
   background: #1a232c;
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  background-size: 28px 28px;
 }
 
 .maplibregl-ctrl-group button + button {
@@ -1145,10 +1151,10 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
 }
 
 .leaflet-bar a {
-  width: 36px;
-  height: 36px;
-  line-height: 36px;
-  font-size: 20px;
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 26px;
   background: #1a232c;
   color: #eef3f8;
 }

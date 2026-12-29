@@ -117,6 +117,11 @@ async function createMapLibreMap(element, view) {
     attributionControl: true,
   });
   gl.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), "top-right");
+  // One mouse-wheel notch should move the map a useful step. The
+  // default rate is too small, so zooming felt like holding still
+  // and scrolling over and over.
+  gl.scrollZoom.setWheelZoomRate(1 / 100);
+  gl.scrollZoom.setZoomRate(1 / 30);
 
   let ready = false;
   const pending = [];
@@ -129,7 +134,6 @@ async function createMapLibreMap(element, view) {
     lastUserGesture = Date.now();
   }
   element.addEventListener("pointerdown", markUserGesture);
-  element.addEventListener("wheel", markUserGesture, { passive: true });
   element.addEventListener("touchstart", markUserGesture, { passive: true });
 
   function whenReady(fn) {
@@ -327,6 +331,13 @@ async function createMapLibreMap(element, view) {
     const headingLeft = Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180);
     if (headingLeft > 0.4) followFrame = requestAnimationFrame(tickFollow);
   }
+
+  element.addEventListener("wheel", () => {
+    markUserGesture();
+    // Follow jumpTo runs every frame and cancels wheel zoom. Stop
+    // that lock in the capture phase so the notch can change zoom.
+    api.stopFollow();
+  }, { passive: true, capture: true });
 
   return api;
 }
