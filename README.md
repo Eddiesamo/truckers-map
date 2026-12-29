@@ -1,6 +1,6 @@
 # Truckers Map
 
-A phone-friendly map for truck drivers. It shows truck stops, fuel stations, and truck parking from OpenStreetMap. There is no account and no API key.
+A phone-friendly commercial truck GPS map. It shows truck stops, parking, weigh stations, rest areas, fuel, repair shops, truck-restricted roads, and low-clearance bridges from OpenStreetMap. There is no account and no API key.
 
 The whole app is plain HTML, CSS, and JavaScript in the `www` folder. Open a file, change it, refresh the browser. There is no build step.
 
@@ -28,7 +28,7 @@ The map opens on south Dallas, near the Pilot on Lancaster Road and the Love’s
 To check the tag logic and the navigation math without a browser:
 
 ```bash
-node --test tests/places.test.mjs tests/nav.test.mjs
+node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs
 ```
 
 ## How the project is laid out
@@ -37,14 +37,16 @@ node --test tests/places.test.mjs tests/nav.test.mjs
 
 | Path | What it is |
 | --- | --- |
-| `www/index.html` | The page: search box, map, layer bar, place card |
-| `www/css/styles.css` | Colors, spacing, and the big tap targets |
+| `www/index.html` | The page: search box, map, Layers drawer, place card |
+| `www/css/styles.css` | Dark GPS chrome, spacing, and the big tap targets |
 | `www/js/app.js` | Connects the buttons to the map. Start here to see the flow |
-| `www/js/categories.js` | Truck Stops, Fuel, and Parking — add a new kind of place here |
+| `www/js/categories.js` | The eight truck layers — add a new kind of place here |
+| `www/js/hazards.js` | Reads `maxheight`, `maxweight`, and `hgv=no` tags |
 | `www/js/places.js` | How a map dot is named, and what the place card shows |
-| `www/js/overpass.js` | Downloads places for the area you are looking at, and remembers them |
+| `www/js/overpass.js` | Downloads places and hazard overlays for the area you are looking at |
 | `www/js/geocode.js` | The city/address search |
-| `www/js/map.js` | The map, colored dots, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
+| `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a dark commercial-GPS look |
+| `www/js/map.js` | The map, colored dots, hazard overlays, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |
 | `www/js/routing.js` | Fetches a driving route. Swap this file (or the knobs in config.js) for truck routing later |
@@ -56,14 +58,15 @@ node --test tests/places.test.mjs tests/nav.test.mjs
 | `www/vendor/leaflet/` | Flat-map fallback library, stored in the project so it works offline |
 | `www/vendor/maplibre/` | MapLibre GL JS, used for the tilted 3D driving view |
 | `capacitor.config.json` | Settings for a later iOS/Android wrap. Not used by the website |
-| `tests/places.test.mjs` | Checks that the Dallas and I-40 tag examples are classified correctly |
+| `tests/places.test.mjs` | Checks Dallas / I-40 tags, weigh stations, repair shops, and hazard parsing |
 | `tests/nav.test.mjs` | Checks turn text, miles/ETA math, step progress, and off-route detection |
+| `tests/style.test.mjs` | Checks the dark map theme, road hierarchy, shields, and route colors |
 
 ## Add a place category
 
 Open `www/js/categories.js`. Categories are a list. The **first match wins**, so put specific places above broad ones. Fuel is broad (`amenity=fuel`), which is why Truck Stops is above it — a Pilot is both a fuel station and a truck stop, and it should only show up once.
 
-Add an object like this (weigh stations are a real OpenStreetMap tag; this example is not already in the app):
+Add an object like this (the live Weigh Stations layer already uses these tags; copy the shape for a new kind of place):
 
 ```javascript
 {
@@ -99,13 +102,13 @@ Other easy edits:
 
 ## What the buttons do
 
-- **Truck Stops / Fuel / Parking** show or hide those dots. Your choices are remembered on this phone or computer.
+- **Layers** opens the truck layers: Truck Stops, Weigh Stations, Rest Areas, Truck Repair, Fuel, Truck Parking, Truck-Restricted Roads, and Low Clearance. Your choices are remembered on this phone or computer.
 - **Search** jumps to a city or address. It searches when you press the button, not on every letter, because the free geocoder asks apps to be gentle.
 - **The target button** uses the phone’s location and zooms in.
-- **A dot** opens a card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps.
+- **A dot** opens a dark card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps. A low bridge or restricted road opens a warning card with the tagged height or truck ban instead.
 - **Directions** plans a drive from a start (your location, or a city/address) to a destination. **Navigate here** on a place card fills the destination for you.
 
-Below zoom 13, Fuel only shows stations someone tagged as diesel. Zoom in and Fuel shows every gas station. Many US stations sell diesel and never got that tag, so “no Diesel chip” does not mean “no diesel.”
+Below zoom 14, Fuel only shows stations someone tagged as diesel. Zoom in and Fuel shows every gas station. Many US stations sell diesel and never got that tag, so “no Diesel chip” does not mean “no diesel.”
 
 ## Navigation
 
@@ -114,7 +117,7 @@ This version can plan a drive and follow it turn by turn. It is a first navigati
 1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
 2. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
 3. **Get directions** draws the route, fits the map, and shows miles and drive time. **Show turns** opens the step list.
-4. **Start Navigation** uses live GPS and a 3D driving view: the map tilts and turns so the road runs up the screen, with the truck arrow in the lower third. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same 3D camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
+4. **Start Navigation** uses live GPS and a first-person driving view: a top-down semi-truck sits near the bottom-center, the map slides underneath, and the camera turns so the road ahead stays at the top of the screen. The truck uses GPS heading while moving and freezes when stopped so a noisy compass does not spin the cab. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
 5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
 
 The route panel always says **Standard car route — truck restrictions coming next.** The public routing server does not know about low bridges, weight limits, hazmat, or designated truck routes. Do not treat this line as a truck-safe path.
@@ -141,7 +144,7 @@ The installed icon uses `www/manifest.webmanifest` and the pictures in `www/icon
 
 `localhost` counts as a secure page, so you can try the install from a phone on the same Wi-Fi only if you serve the site over HTTPS. Plain `http://192.168.x.x` will load the map but iOS will not treat it as an installable app.
 
-When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v4` to `v5`). Phones drop the old saved files on the next visit.
+When you change the app later, bump the `CACHE` name in `www/sw.js` (`truckers-map-shell-v6` to `v7`). Phones drop the old saved files on the next visit.
 
 ## Path to the App Store and Google Play
 
@@ -177,20 +180,25 @@ Two things to know before you ship to the stores:
 
 Places come from [OpenStreetMap](https://www.openstreetmap.org/) through a free [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server that keeps a North America copy: `https://ovp.dresel.systems/api-na/interpreter`. No API key. That server allows this kind of app, answered Dallas and I-40 in a few seconds while this was built, and refreshes from OpenStreetMap about once a night. The main server at overpass-api.de asks websites not to use it and was overloaded, so the app only tries it if the North America server fails. To point at Europe or another region, change `OVERPASS_ENDPOINTS` in `www/js/config.js`.
 
-Search uses [Nominatim](https://nominatim.openstreetmap.org/). Map pictures are the standard OpenStreetMap tiles. Please keep this gentle: the code waits until the map stops moving, will not query a huge area, pauses about a second between data requests, and reuses an area you already downloaded for 30 minutes. The North America server also asks for at most a few queries at once; this app sends one at a time.
+Search uses [Nominatim](https://nominatim.openstreetmap.org/). The 3D map uses free [OpenFreeMap](https://openfreemap.org/) vector tiles, recolored in `www/js/map-style.js`. If 3D is unavailable, Leaflet draws OpenStreetMap picture tiles with a dark filter. Please keep this gentle: the code waits until the map stops moving, will not query a huge area, pauses about a second between data requests, and reuses an area you already downloaded for 30 minutes. The North America server also asks for at most a few queries at once; this app sends one at a time. Hazard overlays wait until zoom 13, and low-clearance badges wait until zoom 14.
 
 The tag queries were checked against live US data:
 
 - **Dallas:** Love’s and Pilot travel centers are tagged `highway=services` plus `hgv=yes` (trucks allowed).
 - **I-40 around Amarillo:** Pilot, Love’s, TA, and Petro are tagged `amenity=fuel` plus `hgv=yes`. Truck lots are `amenity=parking` with `hgv=yes` or `hgv=designated`. Rest areas are `highway=rest_area`, including the Texas Travel Information Center / safety rest area and a westbound parking area.
 - **Diesel:** `fuel:diesel=yes` showed up on some Amarillo stations (a Toot’n Totum and National Truck Stop) and on **none** of the stations in a south-Dallas sample. The tag is sparse, so zoomed-in Fuel shows every gas station and only adds a Diesel chip when the tag is actually there.
+- **Weigh stations:** Dallas and Amarillo samples were mostly CAT scales tagged `amenity=weighbridge`. Official `highway=weigh_station` sites are mapped less often.
+- **Rest areas:** I-40 at Amarillo has the Texas Travel Information Center / safety rest area. A Dallas metro box had only a couple of `highway=rest_area` objects.
+- **Truck repair:** south Dallas returned Speedco and Bosselman Boss Shop as `shop=truck_repair`.
+- **Low clearance:** `maxheight` is common in Dallas and Chicago, often as feet-inches (`13'6"`). The map only badges heights at or below 14'6" so ordinary 16-foot overpasses do not flood the screen. `maxheight=default` is skipped.
+- **Truck-restricted roads:** `hgv=no` showed up on Dallas streets such as Cedardale Road and on Chicago streets such as North LaSalle. Weight limits below about 36 metric tons also count.
 
 Limits to expect:
 
 - Big-chain stops on interstates are mapped much better than small or rural ones. An empty stretch can mean “nobody tagged it,” not “nowhere to stop.”
 - Truck Stops means “tagged as a place trucks use,” not only Pilot, Love’s, TA, and Flying J. A highway service plaza with `hgv=yes` counts. Around south Dallas that includes those travel centers and also a couple of QuikTrip plazas OpenStreetMap marks with truck access and compressed air. An ordinary gas station stays on Fuel.
 - Showers, a count of truck spaces, and “open 24/7” are missing on most US stops, including many Pilot and Love’s locations that have those things in real life. The card only shows what was tagged.
-- Truck parking is only lots tagged for trucks, or rest areas. Plenty of usable parking is untagged.
+- Truck parking is only lots tagged for trucks. Rest areas have their own layer. Plenty of usable parking is untagged.
 - A travel center and its lot are often two OpenStreetMap objects, so you may see a truck-stop dot and a parking dot at the same exit. Dots that are the same place and the same category (the fuel desk drawn twice) are merged.
 - Phones, hours, and “this store is still open” can be wrong or stale. The card links to the OpenStreetMap object so you can see the raw tags.
 - The place server’s North America copy updates about once a night. A stop added to OpenStreetMap today may not appear here until tomorrow.
@@ -202,4 +210,4 @@ Limits to expect:
 
 ## Credits
 
-Map display uses [MapLibre GL JS](https://maplibre.org/) (BSD 3-Clause, in `www/vendor/maplibre/`) and, if 3D is unavailable, [Leaflet](https://leafletjs.com/) (BSD 2-Clause, in `www/vendor/leaflet/`). The default 3D map style is [OpenFreeMap](https://openfreemap.org/). Map data and tiles are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Map display uses [MapLibre GL JS](https://maplibre.org/) (BSD 3-Clause, in `www/vendor/maplibre/`) and, if 3D is unavailable, [Leaflet](https://leafletjs.com/) (BSD 2-Clause, in `www/vendor/leaflet/`). The 3D map starts from the [OpenFreeMap](https://openfreemap.org/) Liberty style and is recolored in `www/js/map-style.js`. Map data and tiles are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

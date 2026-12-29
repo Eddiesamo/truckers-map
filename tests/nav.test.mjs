@@ -7,8 +7,11 @@ import {
   formatDistance,
   formatDuration,
   formatManeuver,
+  headingDelta,
   isOffRoute,
+  isStopped,
   maneuverIcon,
+  nextTravelHeading,
   nearestOnRoute,
   pointAtDistance,
   progressAlongRoute,
@@ -229,6 +232,34 @@ test("zooming out leaves close follow so Recenter can restore it", () => {
   assert.equal(cameraModeForZoom(15, 16), "free");
   assert.equal(cameraModeForZoom(12, 16), "free");
   assert.equal(cameraModeForZoom(6, 16), "free");
+});
+
+test("a stopped truck keeps its last heading instead of spinning", () => {
+  assert.equal(isStopped(0.2, null, null), true);
+  assert.equal(isStopped(12, null, null), false);
+  const held = nextTravelHeading(
+    { lat: 32.65, lon: -96.81, heading: 88, time: 1000 },
+    { lat: 32.65, lon: -96.81, heading: 210, speedMps: 0.1, time: 1400 }
+  );
+  assert.equal(held.heading, 88);
+  assert.equal(held.frozen, true);
+});
+
+test("travel heading uses GPS while moving and eases toward the new course", () => {
+  assert.equal(headingDelta(350, 10), 20);
+  const first = nextTravelHeading(null, { lat: 32.65, lon: -96.81, heading: 90, speedMps: 18 });
+  assert.equal(first.heading, 90);
+  const turned = nextTravelHeading(
+    { lat: 32.65, lon: -96.81, heading: 90, time: 1000 },
+    { lat: 32.65, lon: -96.809, heading: 120, speedMps: 18, time: 1400 }
+  );
+  assert.ok(turned.heading > 90);
+  assert.ok(turned.heading < 120);
+  const fromMotion = nextTravelHeading(
+    { lat: 32.65, lon: -96.81, heading: 90, time: 1000 },
+    { lat: 32.65, lon: -96.809, heading: null, speedMps: 18, time: 1400 }
+  );
+  assert.ok(fromMotion.heading > 80 && fromMotion.heading < 100);
 });
 
 test("remaining miles and ETA shrink as the driver moves along", () => {

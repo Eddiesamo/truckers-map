@@ -17,7 +17,8 @@ export const MIN_ZOOM = 12;
 
 // At this zoom and closer, Fuel includes every gas station.
 // Farther out, Fuel only includes stations explicitly tagged diesel.
-export const ALL_FUEL_ZOOM = 13;
+// Zoom 14 keeps the default highway view from filling up with car pumps.
+export const ALL_FUEL_ZOOM = 14;
 
 // A very wide monitor can still cover most of a city at zoom 13.
 // Past this span (in degrees) we use the lighter truck query.
@@ -102,13 +103,24 @@ export const SIMULATE_SPEEDUP = 12;
 // How often the simulator drops a fake GPS point.
 export const SIMULATE_TICK_MS = 250;
 
-// Free vector map style, no API key. If it fails, map.js falls back
-// to the OpenStreetMap picture tiles below.
+// Free vector map style, no API key. map-style.js recolors this
+// Liberty style into a dark commercial-GPS look. If it fails, map.js
+// falls back to the OpenStreetMap picture tiles below.
 export const MAPLIBRE_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 
-// 3D driving camera: tilted forward, close on the truck.
-export const NAV_POV_PITCH = 58;
-export const NAV_POV_ZOOM = 17;
+// Hazard overlays (restricted roads, low bridges, exit numbers)
+// wait until the map is this close. Zoom 13 is a highway exit.
+export const HAZARD_MIN_ZOOM = 13;
+
+// Hazard queries ask for road geometry, so keep the box smaller
+// than the place query.
+export const HAZARD_MAX_SPAN = 0.35;
+
+// 3D driving camera: tilted forward, close on the truck, looking
+// ahead down the road. Pitch is high enough to feel like a cab view
+// without flattening the map into a horizon line.
+export const NAV_POV_PITCH = 67;
+export const NAV_POV_ZOOM = 17.4;
 
 export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -122,4 +134,7 @@ export const DEDUPE_METERS = {
   truck_stop: 120,
   fuel: 45,
   parking: 50,
+  weigh_station: 40,
+  rest_area: 80,
+  truck_repair: 50,
 };
