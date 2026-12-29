@@ -611,13 +611,24 @@ export function createNavUi(options) {
       : upcoming;
     navIcon.innerHTML = maneuverSvg(showStep?.icon || "straight");
     navDistance.textContent = progress.arrived ? "Arrived" : formatDistance(progress.distanceToManeuver);
-    const road = streetLabel(showStep) || streetLabel(progress.currentStep) || "On route";
+    const showIndex = state.route.steps.indexOf(showStep);
+    let thenIndex = showIndex + 1;
+    while (
+      thenIndex < state.route.steps.length &&
+      formatManeuver(state.route.steps[thenIndex]) === formatManeuver(showStep || {})
+    ) {
+      thenIndex += 1;
+    }
+    const thenStep = state.route.steps[thenIndex] || null;
+    const road =
+      streetLabel(showStep) ||
+      streetLabel(thenStep) ||
+      streetLabel(progress.currentStep) ||
+      "On route";
     navStreet.textContent = road;
     navInstruction.textContent = progress.offRoute
       ? "Off route — recalculating if you stay off the line."
       : formatManeuver(showStep || {});
-    const showIndex = state.route.steps.indexOf(showStep);
-    const thenStep = showIndex >= 0 ? state.route.steps[showIndex + 1] : null;
     navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
     navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
     navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
@@ -830,8 +841,8 @@ function maneuverSvg(icon) {
     right: "M20 11h-9.2L14 7.8 12.6 6.4 5.2 13.8 12.6 21.2 14 19.8 10.8 16.6H20z",
     "slight-left": "M12 21V11.2L8.6 14.6 7.2 13.2 13 7.4l1.4 1.4L12.2 11H16v2h-4v8z",
     "slight-right": "M12 21V11.2l3.4 3.4 1.4-1.4L11 7.4 9.6 8.8 11.8 11H8v2h4v8z",
-    "fork-left": "M12 21V12L7.5 7.5 9 6l4.2 4.2V4h2v8.5L19 8.2 20.4 9.6 15 15v6z",
-    "fork-right": "M12 21V12l4.5-4.5L15 6l-4.2 4.2V4h-2v8.5L5 8.2 3.6 9.6 9 15v6z",
+    "fork-left": "M11 21v-8.5L6.2 7.7 7.6 6.3 12 10.7V3h2v8.2l3.2-3.2 1.4 1.4L13 15.2V21z",
+    "fork-right": "M13 21v-8.5l4.8-4.8-1.4-1.4L12 10.7V3h-2v8.2L6.8 8.1 5.4 9.5 11 15.2V21z",
     straight: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
     depart: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
     arrive: "M12 3a7 7 0 0 0-7 7c0 5.2 7 11 7 11s7-5.8 7-11a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 7a2.5 2.5 0 0 1 0 5.5z",
