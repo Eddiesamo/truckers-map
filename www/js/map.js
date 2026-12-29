@@ -194,6 +194,7 @@ async function createMapLibreMap(element, view) {
       followCurrent = null;
       if (followFrame) cancelAnimationFrame(followFrame);
       followFrame = 0;
+      gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     },
     setView(latlng, zoom, options = {}) {
       api.stopFollow();
@@ -232,6 +233,7 @@ async function createMapLibreMap(element, view) {
         const bounds = new maplibregl.LngLatBounds();
         for (const point of coordinates) bounds.extend([point.lon, point.lat]);
         api.stopFollow();
+        gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
         gl.fitBounds(bounds, {
           padding: { top: 150, bottom: 210, left: 56, right: 56 },
           maxZoom: 14,
@@ -273,9 +275,15 @@ async function createMapLibreMap(element, view) {
       zoom: NAV_POV_ZOOM,
       pitch: NAV_POV_PITCH,
       bearing: Number.isFinite(heading) ? heading : 0,
-      // Push the camera center down so the truck sits near the
-      // bottom-center, looking forward up the road.
-      offset: [0, Math.round(height * 0.28)],
+      // jumpTo ignores offset in this MapLibre build. Top padding
+      // moves the truck down the screen so it sits near the bottom
+      // center, looking forward up the road.
+      padding: {
+        top: Math.round(height * 0.54),
+        bottom: 64,
+        left: 0,
+        right: 0,
+      },
     };
   }
 
@@ -295,7 +303,7 @@ async function createMapLibreMap(element, view) {
     else {
       followCurrent.lat = lerp(followCurrent.lat, followTarget.lat, 0.18);
       followCurrent.lon = lerp(followCurrent.lon, followTarget.lon, 0.18);
-      followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, 0.16);
+      followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, 0.28);
       followCurrent.height = followTarget.height;
     }
     gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height));

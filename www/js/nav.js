@@ -247,8 +247,8 @@ export function nextTravelHeading(previous, fix, options = {}) {
   // Ignore tiny GPS wobble. Cap each step so a noisy jump cannot
   // snap the camera around.
   if (Math.abs(delta) < 2.5) return { heading: lastHeading, frozen: false };
-  const maxStep = options.maxStep ?? 14;
-  const eased = delta * (options.smooth ?? 0.38);
+  const maxStep = options.maxStep ?? 22;
+  const eased = delta * (options.smooth ?? 0.55);
   const step = Math.max(-maxStep, Math.min(maxStep, eased));
   return { heading: normalizeHeading(lastHeading + step), frozen: false };
 }
