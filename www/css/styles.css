@@ -1101,6 +1101,8 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   body.nav-mode .truck-panel {
     top: auto;
     bottom: calc(168px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 360px);
+    overflow: auto;
   }
   .nav-speed, .nav-limit { width: 58px; height: 58px; }
   #nav-eta { font-size: 18px; }
