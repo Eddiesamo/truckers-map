@@ -217,7 +217,9 @@ export function createNavUi(options) {
   viewButton.addEventListener("click", () => {
     if (!map.supports3d) return;
     closeNavSheets();
-    state.view3d = !state.view3d;
+    // After Overview or a pan, the map is already flat. The first tap
+    // should restore the last driving view, not flip 3D to 2D.
+    if (state.camera === "close") state.view3d = !state.view3d;
     enterCloseView();
   });
   voiceButton.addEventListener("click", () => {
@@ -275,9 +277,12 @@ export function createNavUi(options) {
     const use3d = Boolean(map.supports3d && state.view3d);
     recenterButton.setAttribute("aria-pressed", String(following));
     recenterButton.classList.toggle("is-needed", !following);
-    viewButton.setAttribute("aria-pressed", String(use3d));
+    viewButton.setAttribute("aria-pressed", String(following && use3d));
     viewButton.querySelector("span").textContent = use3d ? "3D" : "2D";
-    viewButton.setAttribute("aria-label", use3d ? "Switch to 2D view" : "Switch to 3D view");
+    viewButton.setAttribute(
+      "aria-label",
+      following ? (use3d ? "Switch to 2D view" : "Switch to 3D view") : use3d ? "Return to 3D view" : "Return to 2D view"
+    );
     viewButton.disabled = !map.supports3d;
     overviewButton.hidden = !state.navigating;
     overviewButton.textContent = state.camera === "overview" ? "Back to driving view" : "Route overview";
