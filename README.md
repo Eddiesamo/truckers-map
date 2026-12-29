@@ -107,8 +107,8 @@ Other easy edits:
 
 ## What the buttons do
 
-- **Layers** opens the truck layers: Truck Stops, Weigh Stations, Rest Areas, Truck Repair, Fuel, Truck Parking, Truck-Restricted Roads, and Low Clearance. Your choices are remembered on this phone or computer.
-- **Search** jumps to a city or address. It searches when you press the button, not on every letter, because the free geocoder asks apps to be gentle.
+- **Stops, Parking, Fuel, Scales, and Rest** are one-tap filters under the search bar. **Layers** still opens the full set, including repair shops and hazards. Your choices are remembered on this phone or computer.
+- **Search** jumps to a city or address. It searches when you press the button, not on every letter, because the free geocoder asks apps to be gentle. A match can be shown on the map or sent straight to **Go**.
 - **The target button** uses the phone’s location and zooms in.
 - **A dot** opens a dark card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps. A low bridge or restricted road opens a warning card with the tagged height or truck ban instead.
 - **Directions** plans a drive from a start (your location, or a city/address) to a destination. **Navigate here** on a place card fills the destination for you.
@@ -119,7 +119,7 @@ Below zoom 14, Fuel only shows stations someone tagged as diesel. Zoom in and Fu
 
 This version can plan a drive and follow it turn by turn. It is a first navigation layer, not truck-legal routing.
 
-1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
+1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address, or tap a recent destination. After a route is planned, nearby truck stops and parking along that route show in the directions card.
 2. Tap **Truck** and save height, width, length, gross weight, axle count, and whether the load is hazardous. Defaults are a typical US semi: 13'6", 8.5 ft wide, 70 ft, 80,000 lb, 5 axles.
 3. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
 4. **Get directions** asks the public Valhalla server for a truck route that uses those settings. If that server is busy, the app falls back to a standard car route and says so. It then checks OpenStreetMap for posted height, weight, width, length, truck, and hazmat limits that still conflict with the profile.

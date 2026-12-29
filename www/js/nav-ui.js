@@ -62,12 +62,15 @@ export function createNavUi(options) {
     boundsToBbox,
     hideDetails,
     setStatus,
+    onRouteChange,
   } = options;
 
   const directionsButton = document.querySelector("#directions-btn");
   const panel = document.querySelector("#route-panel");
   const startInput = document.querySelector("#route-start");
   const destInput = document.querySelector("#route-dest");
+  const recentsBox = document.querySelector("#route-recents");
+  const recentsList = document.querySelector("#route-recent-list");
   const startGpsButton = document.querySelector("#route-start-gps");
   const planButton = document.querySelector("#route-plan");
   const clearButton = document.querySelector("#route-clear");
@@ -149,6 +152,7 @@ export function createNavUi(options) {
   paintTruckForm();
   paintVoice();
   paintCamera();
+  paintRecents();
 
   directionsButton.addEventListener("click", () => {
     hideDetails();
@@ -365,6 +369,7 @@ export function createNavUi(options) {
     directionsButton.setAttribute("aria-expanded", "true");
     if (!startInput.value) startInput.value = "Current location";
     if (!state.start) useCurrentLocationAsStart({ quiet: true });
+    paintRecents();
   }
 
   function closePlanner() {
@@ -459,6 +464,8 @@ export function createNavUi(options) {
     routeLayer.show(route);
     routeLayer.fit();
     paintRoute(route);
+    rememberRecent(end);
+    onRouteChange?.(route);
     setStatus(`${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`);
     checkRouteRestrictions(route, state.truck)
       .then((warnings) => {
@@ -509,6 +516,7 @@ export function createNavUi(options) {
     state.end = null;
     startInput.value = "Current location";
     routeLayer.clear();
+    onRouteChange?.(null);
     summary.hidden = true;
     startNavButton.hidden = true;
     simulateButton.hidden = true;
@@ -524,7 +532,7 @@ export function createNavUi(options) {
   async function navigateToPlace(place) {
     hideDetails();
     openPlanner();
-    const title = place.tags?.name || place.tags?.brand || place.tags?.operator || "Selected place";
+    const title = place.label || place.tags?.name || place.tags?.brand || place.tags?.operator || "Selected place";
     state.end = { lat: place.lat, lon: place.lon, label: title };
     destInput.value = title;
     // Navigate here should start from the truck when GPS is available,
@@ -853,6 +861,7 @@ export function createNavUi(options) {
       routeLayer.show(route);
       routeLayer.setDriver(fix.lat, fix.lon, heading ?? state.travelHeading ?? 0);
       paintRoute(route);
+      onRouteChange?.(route);
     } catch {
       navInstruction.textContent = "Could not recalculate. Stay with the last route.";
     }
@@ -902,12 +911,50 @@ export function createNavUi(options) {
     return !panel.hidden;
   }
 
+  function currentRoute() {
+    return state.route;
+  }
+
+  function loadRecents() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("truckers-map-recents"));
+      return Array.isArray(saved) ? saved.filter((item) => item?.label && Number.isFinite(item.lat)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function rememberRecent(end) {
+    if (!end?.label || !Number.isFinite(end.lat)) return;
+    const next = [end, ...loadRecents().filter((item) => item.label !== end.label)].slice(0, 5);
+    localStorage.setItem("truckers-map-recents", JSON.stringify(next));
+    paintRecents();
+  }
+
+  function paintRecents() {
+    const recents = loadRecents();
+    recentsBox.hidden = recents.length === 0;
+    recentsList.replaceChildren();
+    for (const recent of recents) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = recent.label;
+      button.addEventListener("click", () => {
+        state.end = recent;
+        destInput.value = recent.label;
+        planFromInputs();
+      });
+      recentsList.appendChild(button);
+    }
+  }
+
   return {
     navigateToPlace,
     isNavigating,
     plannerIsOpen,
     closePlanner,
     openPlanner,
+    currentRoute,
   };
 }
 

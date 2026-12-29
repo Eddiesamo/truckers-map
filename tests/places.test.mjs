@@ -10,7 +10,7 @@ import {
   placesFromPayload,
   queryMode,
 } from "../www/js/overpass.js";
-import { dedupePlaces, elementToHazards, elementToPlace, formatPlace, metersBetween } from "../www/js/places.js";
+import { dedupePlaces, elementToHazards, elementToPlace, formatPlace, metersBetween, placesAlongRoute } from "../www/js/places.js";
 import {
   formatClearance,
   isLowClearance,
@@ -245,6 +245,25 @@ test("zoom and span decide whether to ask for data", () => {
   assert.equal(queryMode(13, small), "trucks");
   assert.equal(queryMode(14, small), "all");
   assert.equal(queryMode(14, huge), "trucks");
+});
+
+test("places along a route keep nearby truck stops and drop far ones", () => {
+  const route = [
+    { lat: 32.64, lon: -96.82 },
+    { lat: 32.65, lon: -96.81 },
+    { lat: 32.66, lon: -96.8 },
+  ];
+  const hits = placesAlongRoute(
+    [
+      { id: "near", category: "truck_stop", lat: 32.6504, lon: -96.8102, tags: { name: "Pilot" } },
+      { id: "far", category: "parking", lat: 32.8, lon: -96.5, tags: { name: "Far lot" } },
+      { id: "repair", category: "repair", lat: 32.6501, lon: -96.81, tags: { name: "Shop" } },
+    ],
+    route
+  );
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].place.id, "near");
+  assert.ok(hits[0].meters < 200);
 });
 
 test("every place category has a filter at the minimum zoom", () => {
