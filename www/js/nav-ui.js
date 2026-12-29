@@ -97,12 +97,19 @@ export function createNavUi(options) {
   const truckButton = document.querySelector("#truck-btn");
   const truckPanel = document.querySelector("#truck-panel");
   const truckSave = document.querySelector("#truck-save");
+  const truckClose = document.querySelector("#truck-close");
+  const truckTitle = document.querySelector("#truck-panel-title");
   const truckSummary = document.querySelector("#truck-summary");
   const navBar = document.querySelector("#nav-bar");
   const overviewButton = document.querySelector("#nav-overview");
-  const followButton = document.querySelector("#nav-follow");
+  const recenterButton = document.querySelector("#nav-recenter");
+  const viewButton = document.querySelector("#nav-view");
   const voiceButton = document.querySelector("#nav-voice");
+  const layersNavButton = document.querySelector("#nav-layers");
+  const settingsButton = document.querySelector("#nav-settings");
   const endButton = document.querySelector("#nav-end");
+  const layersDrawer = document.querySelector("#layers-drawer");
+  const layersButton = document.querySelector("#layers-btn");
   const topbar = document.querySelector(".topbar");
   const bottombar = document.querySelector(".bottombar");
 
@@ -115,6 +122,7 @@ export function createNavUi(options) {
     simulating: false,
     follow: true,
     camera: "close",
+    view3d: true,
     ignoreCamera: false,
     cameraLockTimer: null,
     voice: loadVoice(),
@@ -152,15 +160,21 @@ export function createNavUi(options) {
   truckButton.addEventListener("click", () => {
     hideDetails();
     const open = truckPanel.hidden;
-    truckPanel.hidden = !open;
-    truckButton.setAttribute("aria-expanded", String(open));
+    setTruckPanelOpen(open);
     if (open) closePlanner();
+  });
+  truckClose.addEventListener("click", () => {
+    setTruckPanelOpen(false);
   });
   truckSave.addEventListener("click", () => {
     state.truck = saveTruckProfile(readTruckForm());
     paintTruckForm();
-    truckPanel.hidden = true;
-    truckButton.setAttribute("aria-expanded", "false");
+    setTruckPanelOpen(false);
+    if (state.navigating && state.lastFix && state.end) {
+      setStatus("Truck profile saved. Recalculating the route.");
+      rerouteFromFix(state.lastFix);
+      return;
+    }
     setStatus("Truck profile saved. New routes will use these limits.");
   });
   startGpsButton.addEventListener("click", () => {
@@ -192,10 +206,20 @@ export function createNavUi(options) {
   startNavButton.addEventListener("click", () => startNavigation(false));
   simulateButton.addEventListener("click", () => startNavigation(true));
   overviewButton.addEventListener("click", () => {
+    setTruckPanelOpen(false);
     if (state.camera === "overview") enterCloseView();
     else enterOverview();
   });
-  followButton.addEventListener("click", () => {
+  recenterButton.addEventListener("click", () => {
+    closeNavSheets();
+    enterCloseView();
+  });
+  viewButton.addEventListener("click", () => {
+    if (!map.supports3d) return;
+    closeNavSheets();
+    // After Overview or a pan, the map is already flat. The first tap
+    // should restore the last driving view, not flip 3D to 2D.
+    if (state.camera === "close") state.view3d = !state.view3d;
     enterCloseView();
   });
   voiceButton.addEventListener("click", () => {
@@ -203,6 +227,16 @@ export function createNavUi(options) {
     localStorage.setItem("truckers-map-voice", state.voice ? "1" : "0");
     paintVoice();
     if (!state.voice && window.speechSynthesis) window.speechSynthesis.cancel();
+  });
+  layersNavButton.addEventListener("click", () => {
+    const open = layersDrawer.hidden;
+    setTruckPanelOpen(false);
+    setLayersOpen(open);
+  });
+  settingsButton.addEventListener("click", () => {
+    const open = truckPanel.hidden;
+    setLayersOpen(false);
+    setTruckPanelOpen(open);
   });
   endButton.addEventListener("click", () => stopNavigation());
 
@@ -234,14 +268,44 @@ export function createNavUi(options) {
 
   function paintVoice() {
     voiceButton.setAttribute("aria-pressed", String(state.voice));
-    voiceButton.textContent = state.voice ? "Voice on" : "Voice off";
+    voiceButton.querySelector("span").textContent = state.voice ? "Voice on" : "Voice";
+    voiceButton.setAttribute("aria-label", state.voice ? "Turn voice guidance off" : "Turn voice guidance on");
   }
 
   function paintCamera() {
-    const close = state.camera === "close";
-    overviewButton.setAttribute("aria-pressed", String(state.camera === "overview"));
-    followButton.setAttribute("aria-pressed", String(close));
-    followButton.textContent = close ? "3D POV" : "Recenter";
+    const following = state.camera === "close";
+    const use3d = Boolean(map.supports3d && state.view3d);
+    recenterButton.setAttribute("aria-pressed", String(following));
+    recenterButton.classList.toggle("is-needed", !following);
+    viewButton.setAttribute("aria-pressed", String(following && use3d));
+    viewButton.querySelector("span").textContent = use3d ? "3D" : "2D";
+    viewButton.setAttribute(
+      "aria-label",
+      following ? (use3d ? "Switch to 2D view" : "Switch to 3D view") : use3d ? "Return to 3D view" : "Return to 2D view"
+    );
+    viewButton.disabled = !map.supports3d;
+    overviewButton.hidden = !state.navigating;
+    overviewButton.textContent = state.camera === "overview" ? "Back to driving view" : "Route overview";
+  }
+
+  function setTruckPanelOpen(open) {
+    truckPanel.hidden = !open;
+    truckButton.setAttribute("aria-expanded", String(open && !state.navigating));
+    settingsButton.setAttribute("aria-expanded", String(open && state.navigating));
+    truckTitle.textContent = state.navigating ? "Navigation settings" : "Truck profile";
+    overviewButton.hidden = !state.navigating;
+    if (open) paintTruckForm();
+  }
+
+  function setLayersOpen(open) {
+    layersDrawer.hidden = !open;
+    layersButton.setAttribute("aria-expanded", String(open && !state.navigating));
+    layersNavButton.setAttribute("aria-expanded", String(open && state.navigating));
+  }
+
+  function closeNavSheets() {
+    setTruckPanelOpen(false);
+    setLayersOpen(false);
   }
 
   function driverLatLng() {
@@ -273,7 +337,8 @@ export function createNavUi(options) {
     if (!at) return;
     lockCamera();
     const heading = state.travelHeading ?? state.lastFix?.heading ?? 0;
-    if (map.setPov) map.setPov(at[0], at[1], heading, { animate: true });
+    const flat = !state.view3d || !map.supports3d;
+    if (map.setPov) map.setPov(at[0], at[1], heading, { animate: true, flat });
     else map.setView(at, NAV_FOLLOW_ZOOM, { animate: true });
   }
 
@@ -482,6 +547,7 @@ export function createNavUi(options) {
     state.simulating = simulate;
     state.follow = true;
     state.camera = "close";
+    state.view3d = Boolean(map.supports3d);
     state.offRouteHits = 0;
     state.spoken = new Set();
     state.simProgress = 0;
@@ -491,7 +557,7 @@ export function createNavUi(options) {
     banner.hidden = false;
     navBar.hidden = false;
     topbar.hidden = true;
-    truckPanel.hidden = true;
+    closeNavSheets();
     bottombar.hidden = true;
     paintCamera();
     enterCloseView();
@@ -580,7 +646,7 @@ export function createNavUi(options) {
     };
     const arrowHeading = travel.heading;
     const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
-    const pov = state.camera === "close" && map.supports3d;
+    const pov = state.camera === "close" && map.supports3d && state.view3d;
     routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading, { pov });
     if (state.camera === "close") {
       // If the driver already zoomed out, leave the wider view alone
@@ -592,7 +658,10 @@ export function createNavUi(options) {
       } else if (!map.supports3d && cameraModeForZoom(map.getZoom(), NAV_FOLLOW_ZOOM) !== "close") {
         enterFreeView();
       } else if (map.setPov) {
-        map.setPov(drawAt.lat, drawAt.lon, arrowHeading, { animate: false });
+        map.setPov(drawAt.lat, drawAt.lon, arrowHeading, {
+          animate: false,
+          flat: !state.view3d || !map.supports3d,
+        });
       } else {
         map.setView([drawAt.lat, drawAt.lon], NAV_FOLLOW_ZOOM, { animate: false });
       }
@@ -768,16 +837,21 @@ export function createNavUi(options) {
     state.lastRerouteAt = Date.now();
     navInstruction.textContent = "Recalculating…";
     speak("Recalculating.");
+    await rerouteFromFix(fix, progress.heading);
+  }
+
+  async function rerouteFromFix(fix, heading) {
+    if (!fix || !state.end) return;
     try {
       const start = { lat: fix.lat, lon: fix.lon, label: "Current location" };
-      const route = await fetchRoute(start, state.end);
+      const route = await fetchRoute(start, state.end, { truckProfile: state.truck });
       if (!state.navigating) return;
       state.route = route;
       state.start = start;
       state.spoken = new Set();
       state.offRouteHits = 0;
       routeLayer.show(route);
-      routeLayer.setDriver(fix.lat, fix.lon, progress.heading);
+      routeLayer.setDriver(fix.lat, fix.lon, heading ?? state.travelHeading ?? 0);
       paintRoute(route);
     } catch {
       navInstruction.textContent = "Could not recalculate. Stay with the last route.";
@@ -798,6 +872,8 @@ export function createNavUi(options) {
     topbar.hidden = false;
     state.speedLimit = null;
     state.limitController?.abort();
+    closeNavSheets();
+    overviewButton.hidden = true;
     bottombar.hidden = false;
     routeLayer.hideDriver();
     map.stopFollow?.();

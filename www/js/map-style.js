@@ -1,40 +1,39 @@
-// Dark commercial-GPS map style.
+// Light commercial-GPS map style, modeled on Hammer's default layer.
 //
 // The app still downloads the free OpenFreeMap Liberty vector style
 // (no API key). This file recolors those layers in code so the map
-// looks like a night / long-haul truck GPS: charcoal land, muted
-// water, and a clear road hierarchy a driver can read at a glance.
+// stays smooth and simple: pale land, soft water, thin streets, and
+// just enough road hierarchy for a driver to read at a glance.
 //
 // Liberty is the starting point because it already has US interstate
-// shields, US highway shields, and street-name layers. The dark
-// OpenFreeMap style is simpler and drops those shields.
+// shields, US highway shields, and street-name layers.
 
 export const MAP_THEME = {
-  land: "#1a222b",
-  landAlt: "#1e2832",
-  park: "#1a2a22",
-  wood: "#17241d",
-  water: "#122433",
-  waterway: "#1b3a4d",
-  building: "#24303a",
-  building3d: "#2a3844",
-  boundary: "#4b5b6b",
-  label: "#e8eef4",
-  labelMuted: "#b7c3d0",
-  halo: "#10161c",
-  motorway: "#f0b429",
-  motorwayCasing: "#8a5a10",
-  trunk: "#e07a3d",
-  trunkCasing: "#7a3e16",
-  primary: "#d7c4a3",
-  primaryCasing: "#6d5c42",
-  secondary: "#9aabbc",
-  secondaryCasing: "#4a5968",
-  minor: "#5c6b7a",
-  minorCasing: "#2c3844",
-  service: "#4a5562",
-  path: "#3d4a56",
-  rail: "#3a4550",
+  land: "#f3f5f7",
+  landAlt: "#e8edf1",
+  park: "#d7efd2",
+  wood: "#cfe8c8",
+  water: "#b7d8f2",
+  waterway: "#9ec8ea",
+  building: "#e4e8ec",
+  building3d: "#d5dbe1",
+  boundary: "#c5ced6",
+  label: "#3d4650",
+  labelMuted: "#6b7682",
+  halo: "#ffffff",
+  motorway: "#8b7cc4",
+  motorwayCasing: "#6f63a8",
+  trunk: "#9a8ad0",
+  trunkCasing: "#7b6db3",
+  primary: "#ffffff",
+  primaryCasing: "#b7c1cb",
+  secondary: "#f7f9fb",
+  secondaryCasing: "#c5ced6",
+  minor: "#ffffff",
+  minorCasing: "#cdd5dc",
+  service: "#eef2f5",
+  path: "#c5ced6",
+  rail: "#c0c8d0",
 };
 
 // High-contrast navigation line. Cyan fill, near-black casing, cyan glow.
@@ -73,7 +72,7 @@ export const STYLE_LAYER_IDS = {
   roadNames: ["highway-name-motorway", "highway-name-major", "highway-name-minor"],
 };
 
-// A blank dark canvas used while the vector style downloads, and as
+// A blank light canvas used while the vector style downloads, and as
 // a last-ditch fallback if that download fails.
 export function darkPlaceholderStyle() {
   return {
@@ -135,24 +134,27 @@ function replaceClassMatch(filter, classes) {
 }
 
 const ROAD_WIDTHS = {
-  motorway: ["interpolate", ["exponential", 1.2], ["zoom"], 5, 1.4, 8, 3.4, 12, 6.4, 16, 12, 20, 26],
-  motorwayCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 5, 2.2, 8, 4.6, 12, 8.2, 16, 15, 20, 30],
-  trunk: ["interpolate", ["exponential", 1.2], ["zoom"], 6, 1.1, 10, 3.2, 14, 7.2, 20, 22],
-  trunkCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 6, 1.8, 10, 4.4, 14, 9.2, 20, 26],
-  primary: ["interpolate", ["exponential", 1.2], ["zoom"], 7, 0.9, 11, 2.4, 14, 5.4, 20, 18],
-  primaryCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 7, 1.5, 11, 3.4, 14, 7, 20, 22],
-  secondary: ["interpolate", ["exponential", 1.2], ["zoom"], 8, 0.6, 12, 1.8, 14, 3.6, 20, 14],
-  secondaryCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 8, 1.1, 12, 2.6, 14, 4.8, 20, 17],
-  minor: ["interpolate", ["exponential", 1.2], ["zoom"], 13, 0.4, 14, 1.6, 16, 3.2, 20, 12],
-  minorCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 13, 0.8, 14, 2.2, 16, 4.2, 20, 14],
+  motorway: ["interpolate", ["exponential", 1.2], ["zoom"], 5, 1.1, 8, 2.6, 12, 4.8, 16, 9.2, 20, 20],
+  motorwayCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 5, 1.7, 8, 3.4, 12, 6.2, 16, 11.4, 20, 23],
+  trunk: ["interpolate", ["exponential", 1.2], ["zoom"], 6, 0.9, 10, 2.4, 14, 5.4, 20, 17],
+  trunkCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 6, 1.4, 10, 3.2, 14, 6.8, 20, 20],
+  primary: ["interpolate", ["exponential", 1.2], ["zoom"], 7, 0.8, 11, 2.0, 14, 4.4, 20, 15],
+  primaryCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 7, 1.3, 11, 2.8, 14, 5.6, 20, 18],
+  secondary: ["interpolate", ["exponential", 1.2], ["zoom"], 8, 0.5, 12, 1.4, 14, 2.8, 20, 12],
+  secondaryCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 8, 0.9, 12, 2.0, 14, 3.6, 20, 14],
+  minor: ["interpolate", ["exponential", 1.2], ["zoom"], 13, 0.3, 14, 1.2, 16, 2.4, 20, 10],
+  minorCasing: ["interpolate", ["exponential", 1.2], ["zoom"], 13, 0.6, 14, 1.7, 16, 3.2, 20, 12],
 };
 
 function paintRoad(layer, fill, casing, widthKey) {
   if (!layer) return;
+  layer.layout = layer.layout || {};
+  layer.layout["line-cap"] = "round";
+  layer.layout["line-join"] = "round";
   const widths = ROAD_WIDTHS[widthKey];
   if (widths) setPaint(layer, "line-width", widths);
   else if (layer.paint?.["line-width"]) {
-    setPaint(layer, "line-width", scaleWidth(layer.paint["line-width"], 1));
+    setPaint(layer, "line-width", scaleWidth(layer.paint["line-width"], 0.86));
   }
   if (layer.id.includes("casing")) setPaint(layer, "line-color", casing);
   else setPaint(layer, "line-color", fill);
@@ -206,21 +208,21 @@ function addMotorwayNames(style) {
 function recolorLand(layer) {
   const id = layer.id;
   if (id === "background") setPaint(layer, "background-color", MAP_THEME.land);
-  if (id === "natural_earth") setPaint(layer, "raster-opacity", 0.08);
+  if (id === "natural_earth") setPaint(layer, "raster-opacity", 0.04);
   if (id === "park" || id === "landuse_pitch" || id === "landuse_track") {
     setPaint(layer, "fill-color", MAP_THEME.park);
-    setPaint(layer, "fill-opacity", 0.85);
+    setPaint(layer, "fill-opacity", 0.9);
   }
-  if (id === "park_outline") setPaint(layer, "line-color", "#24382c");
+  if (id === "park_outline") setPaint(layer, "line-color", "#c5dfc0");
   if (id === "landcover_wood") {
     setPaint(layer, "fill-color", MAP_THEME.wood);
-    setPaint(layer, "fill-opacity", 0.7);
+    setPaint(layer, "fill-opacity", 0.75);
   }
   if (id === "landcover_grass" || id === "landcover_wetland") {
     setPaint(layer, "fill-color", MAP_THEME.park);
-    setPaint(layer, "fill-opacity", 0.45);
+    setPaint(layer, "fill-opacity", 0.55);
   }
-  if (id === "landcover_ice" || id === "landcover_sand") setPaint(layer, "fill-color", "#2a333c");
+  if (id === "landcover_ice" || id === "landcover_sand") setPaint(layer, "fill-color", "#eef1e4");
   if (id === "landuse_residential") setPaint(layer, "fill-color", MAP_THEME.landAlt);
   if (id.startsWith("landuse_")) setPaint(layer, "fill-color", MAP_THEME.landAlt);
   if (id === "water") setPaint(layer, "fill-color", MAP_THEME.water);
@@ -230,16 +232,16 @@ function recolorLand(layer) {
     setPaint(layer, "line-color", MAP_THEME.waterway);
   }
   if (id.startsWith("aeroway")) {
-    if (layer.type === "fill") setPaint(layer, "fill-color", "#222c36");
-    else if (layer.type === "line") setPaint(layer, "line-color", "#3a4652");
+    if (layer.type === "fill") setPaint(layer, "fill-color", "#e6eaee");
+    else if (layer.type === "line") setPaint(layer, "line-color", "#c5ced6");
   }
   if (id === "building") {
     setPaint(layer, "fill-color", MAP_THEME.building);
-    setPaint(layer, "fill-outline-color", "#1a232c");
+    setPaint(layer, "fill-outline-color", "#d5dbe1");
   }
   if (id === "building-3d") {
     setPaint(layer, "fill-extrusion-color", MAP_THEME.building3d);
-    setPaint(layer, "fill-extrusion-opacity", 0.72);
+    setPaint(layer, "fill-extrusion-opacity", 0.55);
   }
   if (id.startsWith("boundary")) setPaint(layer, "line-color", MAP_THEME.boundary);
 }
@@ -299,30 +301,34 @@ function recolorLabels(layer) {
   if (paint["text-color"] != null || layout["text-field"]) {
     setPaint(layer, "text-color", MAP_THEME.label);
     setPaint(layer, "text-halo-color", MAP_THEME.halo);
-    setPaint(layer, "text-halo-width", 1.4);
-    setPaint(layer, "text-halo-blur", 0.4);
+    setPaint(layer, "text-halo-width", 1.6);
+    setPaint(layer, "text-halo-blur", 0.2);
   }
   if (layer.id.startsWith("highway-shield") || layer.id === "road_shield_us") {
-    layout["symbol-spacing"] = 280;
-    layout["icon-padding"] = 4;
-    layout["text-padding"] = 4;
+    layout["symbol-spacing"] = 340;
+    layout["icon-padding"] = 6;
+    layout["text-padding"] = 6;
     layer.layout = layout;
     setPaint(layer, "text-color", "#1a1202");
     setPaint(layer, "text-halo-width", 0);
   }
   if (layer.id.startsWith("highway-name")) {
-    layout["symbol-spacing"] = 320;
-    layout["text-padding"] = 6;
+    layout["symbol-spacing"] = 380;
+    layout["text-padding"] = 8;
     layer.layout = layout;
-    if (layer.id === "highway-name-motorway") setPaint(layer, "text-color", "#f6e2b3");
-    if (layer.id === "highway-name-major") setPaint(layer, "text-color", "#e4edf5");
+    if (layer.id === "highway-name-motorway") setPaint(layer, "text-color", "#4a3f78");
+    if (layer.id === "highway-name-major") setPaint(layer, "text-color", MAP_THEME.label);
     if (layer.id === "highway-name-minor") {
-      layer.minzoom = Math.max(layer.minzoom || 0, 15);
+      layer.minzoom = Math.max(layer.minzoom || 0, 15.5);
       setPaint(layer, "text-color", MAP_THEME.labelMuted);
     }
   }
   if (layer.id.startsWith("water")) {
-    setPaint(layer, "text-color", "#8fb4c9");
+    setPaint(layer, "text-color", "#4d86b5");
+    setPaint(layer, "text-halo-color", MAP_THEME.halo);
+  }
+  if (layer.id.startsWith("place_")) {
+    setPaint(layer, "text-color", "#4a5560");
     setPaint(layer, "text-halo-color", MAP_THEME.halo);
   }
 }
@@ -335,8 +341,9 @@ export function applyCommercialGpsStyle(style) {
   splitTrunkFromPrimary(style);
   addMotorwayNames(style);
 
-  // Random shop POIs fight the truck markers. Keep transit labels.
-  style.layers = style.layers.filter((layer) => !/^poi_r/.test(layer.id));
+  // Shop POIs and house numbers fight the truck markers. Keep road
+  // names, shields, and city labels so the map stays simple.
+  style.layers = style.layers.filter((layer) => !/^poi_r/.test(layer.id) && layer.id !== "housenumber");
 
   for (const layer of style.layers) {
     recolorLand(layer);

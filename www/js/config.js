@@ -111,7 +111,7 @@ export const SIMULATE_SPEEDUP = 12;
 export const SIMULATE_TICK_MS = 250;
 
 // Free vector map style, no API key. map-style.js recolors this
-// Liberty style into a dark commercial-GPS look. If it fails, map.js
+// Liberty style into a light, simple driving map. If it fails, map.js
 // falls back to the OpenStreetMap picture tiles below.
 export const MAPLIBRE_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 

@@ -103,7 +103,6 @@ async function createMapLibreMap(element, view) {
   } catch {
     style = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
     rasterFallback = true;
-    element.classList.add("map-raster-dark");
   }
 
   const gl = new maplibregl.Map({
@@ -153,7 +152,6 @@ async function createMapLibreMap(element, view) {
     const message = String(event?.error?.message || event?.error || "");
     if (!rasterFallback && /style|Failed to fetch|AJAX|glyph|sprite|unknown property|layers\[/i.test(message)) {
       rasterFallback = true;
-      element.classList.add("map-raster-dark");
       try {
         gl.setStyle(rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
       } catch {
@@ -215,13 +213,20 @@ async function createMapLibreMap(element, view) {
     },
     setPov(lat, lon, heading, options = {}) {
       const height = element.clientHeight || 640;
-      const camera = povCamera(lat, lon, heading, height);
+      const pitch = options.flat ? 0 : NAV_POV_PITCH;
+      const camera = povCamera(lat, lon, heading, height, pitch);
       whenReady(() => {
-        // Entering 3D POV eases so Overview → driving feels smooth.
+        // Entering follow eases so 2D, 3D, and Recenter feel smooth.
         // Follow ticks update a target; a short animation loop slides
         // the map under the truck instead of jumping every GPS fix.
         if (options.animate === false) {
-          followTarget = { lat, lon, heading: Number.isFinite(heading) ? heading : 0, height };
+          followTarget = {
+            lat,
+            lon,
+            heading: Number.isFinite(heading) ? heading : 0,
+            height,
+            pitch,
+          };
           if (!followFrame) followFrame = requestAnimationFrame(tickFollow);
         } else {
           api.stopFollow();
@@ -237,7 +242,7 @@ async function createMapLibreMap(element, view) {
         api.stopFollow();
         gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
         gl.fitBounds(bounds, {
-          padding: { top: 150, bottom: 210, left: 56, right: 56 },
+          padding: { top: 150, bottom: 230, left: 56, right: 56 },
           maxZoom: 14,
           pitch: 0,
           bearing: 0,
@@ -271,17 +276,18 @@ async function createMapLibreMap(element, view) {
     },
   };
 
-  function povCamera(lat, lon, heading, height) {
+  function povCamera(lat, lon, heading, height, pitch = NAV_POV_PITCH) {
+    const flat = pitch === 0;
     return {
       center: [lon, lat],
-      zoom: NAV_POV_ZOOM,
-      pitch: NAV_POV_PITCH,
+      zoom: flat ? 16.6 : NAV_POV_ZOOM,
+      pitch,
       bearing: Number.isFinite(heading) ? heading : 0,
       // jumpTo ignores offset in this MapLibre build. Top padding
       // moves the truck down the screen so it sits near the bottom
       // center, looking forward up the road.
       padding: {
-        top: Math.round(height * 0.54),
+        top: Math.round(height * (flat ? 0.42 : 0.54)),
         bottom: 64,
         left: 0,
         right: 0,
@@ -314,8 +320,9 @@ async function createMapLibreMap(element, view) {
       const headingT = 1 - Math.exp(-dt / 90);
       followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, headingT);
       followCurrent.height = followTarget.height;
+      followCurrent.pitch = followTarget.pitch;
     }
-    gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height));
+    gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height, followCurrent.pitch));
     const headingLeft = Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180);
     if (headingLeft > 0.4) followFrame = requestAnimationFrame(tickFollow);
   }
@@ -598,7 +605,6 @@ function createLeafletMap(element, view) {
   if (typeof L === "undefined") {
     throw new Error("Neither MapLibre nor Leaflet could start the map.");
   }
-  element.classList.add("leaflet-dark");
   const map = L.map(element, {
     zoomControl: false,
     attributionControl: true,

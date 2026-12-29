@@ -47,7 +47,7 @@ The navigation tests also cover the truck profile, Valhalla route parsing, speed
 | `www/js/places.js` | How a map dot is named, and what the place card shows |
 | `www/js/overpass.js` | Downloads places and hazard overlays for the area you are looking at |
 | `www/js/geocode.js` | The city/address search |
-| `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a dark commercial-GPS look |
+| `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a light, simple driving map |
 | `www/js/map.js` | The map, colored dots, hazard overlays, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |
@@ -65,7 +65,7 @@ The navigation tests also cover the truck profile, Valhalla route parsing, speed
 | `capacitor.config.json` | Settings for a later iOS/Android wrap. Not used by the website |
 | `tests/places.test.mjs` | Checks Dallas / I-40 tags, weigh stations, repair shops, and hazard parsing |
 | `tests/nav.test.mjs` | Checks turn text, miles/ETA math, step progress, and off-route detection |
-| `tests/style.test.mjs` | Checks the dark map theme, road hierarchy, shields, and route colors |
+| `tests/style.test.mjs` | Checks the light map theme, road hierarchy, shields, and route colors |
 
 ## Add a place category
 
@@ -123,8 +123,8 @@ This version can plan a drive and follow it turn by turn. It is a first navigati
 2. Tap **Truck** and save height, width, length, gross weight, axle count, and whether the load is hazardous. Defaults are a typical US semi: 13'6", 8.5 ft wide, 70 ft, 80,000 lb, 5 axles.
 3. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
 4. **Get directions** asks the public Valhalla server for a truck route that uses those settings. If that server is busy, the app falls back to a standard car route and says so. It then checks OpenStreetMap for posted height, weight, width, length, truck, and hazmat limits that still conflict with the profile.
-5. **Start Navigation** uses live GPS and a first-person driving view. The top panel shows a large turn arrow, distance to the turn, street name, the maneuver, the following maneuver, miles left, ETA, current speed, and a speed-limit sign when OpenStreetMap has a reliable `maxspeed` tag. **Overview** flattens the map. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same camera so you can try it at a desk.
-5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
+5. **Start Navigation** uses live GPS and a first-person driving view. The top panel shows a large turn arrow, distance to the turn, street name, the maneuver, the following maneuver, miles left, ETA, current speed, and a speed-limit sign when OpenStreetMap has a reliable `maxspeed` tag. The bottom dock has large buttons for **Recenter**, **Voice**, **2D/3D**, **Layers**, **Settings**, and **End**. Settings holds the truck profile and **Route overview**. **Simulate** uses the same camera so you can try it at a desk.
+6. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End** returns to the normal map.
 
 A Valhalla truck route says it used your profile. A fallback car route says the truck server was unavailable. Either way, posted signs still win. Missing OSM tags mean “not filled in,” not “no limit.”
 
@@ -184,7 +184,7 @@ Two things to know before you ship to the stores:
 
 Places come from [OpenStreetMap](https://www.openstreetmap.org/) through a free [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) server that keeps a North America copy: `https://ovp.dresel.systems/api-na/interpreter`. No API key. That server allows this kind of app, answered Dallas and I-40 in a few seconds while this was built, and refreshes from OpenStreetMap about once a night. The main server at overpass-api.de asks websites not to use it and was overloaded, so the app only tries it if the North America server fails. To point at Europe or another region, change `OVERPASS_ENDPOINTS` in `www/js/config.js`.
 
-Search uses [Nominatim](https://nominatim.openstreetmap.org/). The 3D map uses free [OpenFreeMap](https://openfreemap.org/) vector tiles, recolored in `www/js/map-style.js`. If 3D is unavailable, Leaflet draws OpenStreetMap picture tiles with a dark filter. Please keep this gentle: the code waits until the map stops moving, will not query a huge area, pauses about a second between data requests, and reuses an area you already downloaded for 30 minutes. The North America server also asks for at most a few queries at once; this app sends one at a time. Hazard overlays wait until zoom 13, and low-clearance badges wait until zoom 14.
+Search uses [Nominatim](https://nominatim.openstreetmap.org/). The 3D map uses free [OpenFreeMap](https://openfreemap.org/) vector tiles, recolored in `www/js/map-style.js` into a light, simple road map. If 3D is unavailable, Leaflet draws the standard OpenStreetMap picture tiles. Please keep this gentle: the code waits until the map stops moving, will not query a huge area, pauses about a second between data requests, and reuses an area you already downloaded for 30 minutes. The North America server also asks for at most a few queries at once; this app sends one at a time. Hazard overlays wait until zoom 13, and low-clearance badges wait until zoom 14.
 
 The tag queries were checked against live US data:
 
