@@ -103,7 +103,6 @@ async function createMapLibreMap(element, view) {
   } catch {
     style = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
     rasterFallback = true;
-    element.classList.add("map-raster-dark");
   }
 
   const gl = new maplibregl.Map({
@@ -153,7 +152,6 @@ async function createMapLibreMap(element, view) {
     const message = String(event?.error?.message || event?.error || "");
     if (!rasterFallback && /style|Failed to fetch|AJAX|glyph|sprite|unknown property|layers\[/i.test(message)) {
       rasterFallback = true;
-      element.classList.add("map-raster-dark");
       try {
         gl.setStyle(rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
       } catch {
@@ -607,7 +605,6 @@ function createLeafletMap(element, view) {
   if (typeof L === "undefined") {
     throw new Error("Neither MapLibre nor Leaflet could start the map.");
   }
-  element.classList.add("leaflet-dark");
   const map = L.map(element, {
     zoomControl: false,
     attributionControl: true,

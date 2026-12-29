@@ -95,16 +95,20 @@ function stubStyle() {
   };
 }
 
-test("commercial style turns land and water into a dark driving theme", () => {
+test("commercial style turns land and water into a light driving theme", () => {
   const style = applyCommercialGpsStyle(stubStyle());
   const background = style.layers.find((layer) => layer.id === "background");
   const water = style.layers.find((layer) => layer.id === "water");
   assert.equal(background.paint["background-color"], MAP_THEME.land);
   assert.equal(water.paint["fill-color"], MAP_THEME.water);
+  assert.equal(MAP_THEME.land, "#f3f5f7");
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
   const waterLabel = style.layers.find((layer) => layer.id === "waterway_line_label");
   assert.equal(waterLabel.paint["line-color"], undefined);
   assert.equal(style.layers.find((layer) => layer.id === "waterway_river").paint["line-color"], MAP_THEME.waterway);
+  const motorway = style.layers.find((layer) => layer.id === "road_motorway");
+  assert.equal(motorway.layout["line-cap"], "round");
+  assert.equal(motorway.layout["line-join"], "round");
 });
 
 test("road hierarchy keeps interstates thicker and brighter than local streets", () => {
@@ -119,12 +123,12 @@ test("road hierarchy keeps interstates thicker and brighter than local streets",
   assert.equal(ROAD_HIERARCHY[0].id, "motorway");
 });
 
-test("shields and motorway names stay on the dark style", () => {
+test("shields and motorway names stay on the light style", () => {
   const style = applyCommercialGpsStyle(stubStyle());
   assert.ok(style.layers.some((layer) => layer.id === "highway-name-motorway"));
   assert.ok(style.layers.some((layer) => layer.id === "highway-shield-us-interstate"));
   const shield = style.layers.find((layer) => layer.id === "highway-shield-us-interstate");
-  assert.equal(shield.layout["symbol-spacing"], 280);
+  assert.equal(shield.layout["symbol-spacing"], 340);
   assert.deepEqual(STYLE_LAYER_IDS.shields[0], "highway-shield-us-interstate");
 });
 
