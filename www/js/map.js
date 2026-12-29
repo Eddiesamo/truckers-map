@@ -23,6 +23,7 @@ import {
   ROUTE_WIDTHS,
 } from "./map-style.js";
 import { escapeHtml, metersBetween } from "./places.js";
+import { accuracyRing, splitRouteAtProgress } from "./nav.js";
 
 export async function createMap(element, view) {
   if (canUseMapLibre()) return createMapLibreMap(element, view);
@@ -488,6 +489,34 @@ function createGlRouteLayer(gl, whenReady, api) {
       type: "geojson",
       data: emptyLine(),
     });
+    gl.addSource("route-traveled", {
+      type: "geojson",
+      data: emptyLine(),
+    });
+    gl.addSource("gps-accuracy", {
+      type: "geojson",
+      data: emptyLine(),
+    });
+    gl.addLayer({
+      id: "gps-accuracy-fill",
+      type: "fill",
+      source: "gps-accuracy",
+      paint: {
+        "fill-color": "#1a73e8",
+        "fill-opacity": 0.16,
+      },
+    });
+    gl.addLayer({
+      id: "route-traveled",
+      type: "line",
+      source: "route-traveled",
+      paint: {
+        "line-color": ROUTE_STYLE.traveled,
+        "line-width": ROUTE_WIDTHS.traveled,
+        "line-opacity": 0.9,
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
     gl.addLayer({
       id: "route-glow",
       type: "line",
@@ -556,6 +585,7 @@ function createGlRouteLayer(gl, whenReady, api) {
       whenReady(() => {
         ensureLayers();
         gl.getSource("route-line").setData(lineData(routeCoords));
+        if (gl.getSource("route-traveled")) gl.getSource("route-traveled").setData(emptyLine());
         addEnds(routeCoords);
       });
     },
@@ -566,6 +596,8 @@ function createGlRouteLayer(gl, whenReady, api) {
       routeCoords = [];
       whenReady(() => {
         if (gl.getSource("route-line")) gl.getSource("route-line").setData(emptyLine());
+        if (gl.getSource("route-traveled")) gl.getSource("route-traveled").setData(emptyLine());
+        if (gl.getSource("gps-accuracy")) gl.getSource("gps-accuracy").setData(emptyLine());
         clearEnds();
       });
       this.hideDriver();
@@ -590,6 +622,31 @@ function createGlRouteLayer(gl, whenReady, api) {
         driver.setRotationAlignment(pov ? "viewport" : "map");
         driver.setRotation(pov ? 0 : Number.isFinite(heading) ? heading : 0);
         driver.getElement().classList.toggle("is-pov", pov);
+      });
+    },
+    setProgress(progressMeters) {
+      whenReady(() => {
+        ensureLayers();
+        const split = splitRouteAtProgress(routeCoords, progressMeters);
+        gl.getSource("route-traveled").setData(lineData(split.traveled));
+        gl.getSource("route-line").setData(lineData(split.remaining.length > 1 ? split.remaining : routeCoords));
+      });
+    },
+    setAccuracy(lat, lon, meters) {
+      whenReady(() => {
+        ensureLayers();
+        if (!Number.isFinite(meters) || meters <= 0) {
+          gl.getSource("gps-accuracy").setData(emptyLine());
+          return;
+        }
+        const ring = accuracyRing(lat, lon, meters);
+        gl.getSource("gps-accuracy").setData({
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [ring.map((point) => [point.lon, point.lat])],
+          },
+        });
       });
     },
     hideDriver() {
@@ -704,20 +761,14 @@ function createLeafletRouteLayer(map) {
       routeCoords = route.coordinates || [];
       const latlngs = routeCoords.map((point) => [point.lat, point.lon]);
       L.polyline(latlngs, {
-        color: ROUTE_STYLE.glow,
-        weight: 16,
-        opacity: 0.35,
-        lineJoin: "round",
-      }).addTo(group);
-      L.polyline(latlngs, {
         color: ROUTE_STYLE.casing,
-        weight: 12,
+        weight: 8,
         opacity: 0.95,
         lineJoin: "round",
       }).addTo(group);
       line = L.polyline(latlngs, {
         color: ROUTE_STYLE.fill,
-        weight: 7,
+        weight: 5,
         opacity: 0.98,
         lineJoin: "round",
       }).addTo(group);
@@ -742,6 +793,8 @@ function createLeafletRouteLayer(map) {
       driver = null;
       routeCoords = [];
     },
+    setProgress() {},
+    setAccuracy() {},
     setDriver(lat, lon, heading) {
       const rotation = Number.isFinite(heading) ? heading : 0;
       if (!driver) {

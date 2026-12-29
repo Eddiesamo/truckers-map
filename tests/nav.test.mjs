@@ -15,8 +15,10 @@ import {
   nearestOnRoute,
   pointAtDistance,
   progressAlongRoute,
+  accuracyRing,
   remainingAfter,
   routeCruiseMps,
+  splitRouteAtProgress,
   routeProgressRatio,
   speedFromFixes,
   voicePrompt,
@@ -368,6 +370,17 @@ function encodeSigned(value) {
   output += String.fromCharCode(next + 63);
   return output;
 }
+
+test("the route splits at the truck so the road ahead stays the guidance line", () => {
+  const split = splitRouteAtProgress(sampleRoute.coordinates, 1000);
+  assert.ok(split.traveled.length >= 2);
+  assert.ok(split.remaining.length >= 2);
+  assert.equal(split.traveled[split.traveled.length - 1].lat, split.remaining[0].lat);
+  assert.equal(split.traveled[split.traveled.length - 1].lon, split.remaining[0].lon);
+  const ring = accuracyRing(32.65, -96.81, 25);
+  assert.equal(ring.length, 49);
+  assert.ok(Math.abs(ring[0].lat - ring[ring.length - 1].lat) < 1e-9);
+});
 
 test("remaining miles and ETA shrink as the driver moves along", () => {
   const halfway = remainingAfter(sampleRoute, 1000);

@@ -350,6 +350,52 @@ export function isOffRoute(distanceMeters, thresholdMeters) {
   return Number(distanceMeters) > Number(thresholdMeters);
 }
 
+// Split the drawn line at the truck so the road already driven can
+// fade and the road ahead stays the bright guidance line.
+export function splitRouteAtProgress(coordinates, progressMeters) {
+  if (!coordinates?.length) return { traveled: [], remaining: [] };
+  if (coordinates.length === 1) return { traveled: [coordinates[0]], remaining: [coordinates[0]] };
+  const total = routeLengthMeters(coordinates);
+  const target = Math.max(0, Math.min(total, Number(progressMeters) || 0));
+  const traveled = [coordinates[0]];
+  let walked = 0;
+  for (let i = 0; i < coordinates.length - 1; i += 1) {
+    const start = coordinates[i];
+    const end = coordinates[i + 1];
+    const segment = metersBetween(start, end);
+    if (walked + segment >= target) {
+      const t = segment > 0 ? (target - walked) / segment : 0;
+      const cut = {
+        lat: start.lat + (end.lat - start.lat) * t,
+        lon: start.lon + (end.lon - start.lon) * t,
+      };
+      traveled.push(cut);
+      return { traveled, remaining: [cut, ...coordinates.slice(i + 1)] };
+    }
+    traveled.push(end);
+    walked += segment;
+  }
+  return { traveled: coordinates.slice(), remaining: [coordinates[coordinates.length - 1]] };
+}
+
+// A small ring around the GPS fix. Hammer shows this so a driver can
+// see how tight the current location is.
+export function accuracyRing(lat, lon, meters, steps = 48) {
+  const radius = Math.max(4, Number(meters) || 0);
+  const latRad = (lat * Math.PI) / 180;
+  const dLat = radius / 111320;
+  const dLon = radius / (111320 * Math.max(0.2, Math.cos(latRad)));
+  const ring = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2;
+    ring.push({
+      lat: lat + Math.sin(angle) * dLat,
+      lon: lon + Math.cos(angle) * dLon,
+    });
+  }
+  return ring;
+}
+
 function stepStarts(route) {
   const starts = [];
   let walked = 0;

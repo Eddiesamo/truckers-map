@@ -132,12 +132,12 @@ test("shields and motorway names stay on the light style", () => {
   assert.deepEqual(STYLE_LAYER_IDS.shields[0], "highway-shield-us-interstate");
 });
 
-test("the active route uses a thick cyan line with a dark casing", () => {
-  assert.equal(ROUTE_STYLE.fill, "#22d3ee");
-  assert.ok(ROUTE_STYLE.fillWidth >= 8);
+test("the active route stays a thin blue line that leaves the road visible", () => {
+  assert.equal(ROUTE_STYLE.fill, "#1a73e8");
+  assert.ok(ROUTE_STYLE.fillWidth <= 6);
   assert.ok(ROUTE_STYLE.casingWidth > ROUTE_STYLE.fillWidth);
-  assert.ok(ROUTE_STYLE.glowWidth > ROUTE_STYLE.casingWidth);
   assert.equal(ROUTE_WIDTHS.fill[0], "interpolate");
   const fillAtPov = ROUTE_WIDTHS.fill[ROUTE_WIDTHS.fill.indexOf(17) + 1];
-  assert.ok(fillAtPov >= 20);
+  assert.ok(fillAtPov <= 8);
+  assert.ok(fillAtPov >= 5);
 });

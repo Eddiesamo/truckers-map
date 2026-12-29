@@ -36,27 +36,30 @@ export const MAP_THEME = {
   rail: "#c0c8d0",
 };
 
-// High-contrast navigation line. Cyan fill, near-black casing, cyan glow.
+// Hammer-style guidance line: a precise blue stroke that stays on
+// the road so the pavement, ramps, and lane geometry remain visible.
 export const ROUTE_STYLE = {
-  glow: "#22d3ee",
-  glowWidth: 20,
-  glowOpacity: 0.38,
-  glowBlur: 1.4,
-  casing: "#041018",
-  casingWidth: 13,
-  fill: "#22d3ee",
-  fillWidth: 8,
-  dash: "#e0fbff",
-  dashWidth: 2.4,
+  glow: "#1a73e8",
+  glowWidth: 10,
+  glowOpacity: 0.18,
+  glowBlur: 0.6,
+  casing: "#ffffff",
+  casingWidth: 8,
+  fill: "#1a73e8",
+  fillWidth: 5,
+  dash: "#d2e3fc",
+  dashWidth: 1.4,
+  traveled: "#9aa6b2",
 };
 
-// Close 3D driving zoom makes a fixed 8px line look thin next to
-// the amber interstates. These grow with zoom.
+// Close driving zoom still needs a readable line, but not one that
+// covers the whole freeway the way a thick glow would.
 export const ROUTE_WIDTHS = {
-  glow: ["interpolate", ["linear"], ["zoom"], 10, 16, 14, 24, 17, 36, 20, 42],
-  casing: ["interpolate", ["linear"], ["zoom"], 10, 12, 14, 18, 17, 28, 20, 34],
-  fill: ["interpolate", ["linear"], ["zoom"], 10, 8, 14, 13, 17, 20, 20, 26],
-  dash: ["interpolate", ["linear"], ["zoom"], 10, 2, 17, 3.6, 20, 4.4],
+  glow: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 9, 17, 12, 20, 14],
+  casing: ["interpolate", ["linear"], ["zoom"], 10, 5.5, 14, 7, 17, 9.5, 20, 11],
+  fill: ["interpolate", ["linear"], ["zoom"], 10, 3.4, 14, 4.6, 17, 6.4, 20, 8],
+  dash: ["interpolate", ["linear"], ["zoom"], 10, 1, 17, 1.6, 20, 2],
+  traveled: ["interpolate", ["linear"], ["zoom"], 10, 3, 14, 4, 17, 5.5, 20, 7],
 };
 
 export const ROAD_HIERARCHY = [

@@ -589,6 +589,7 @@ export function createNavUi(options) {
           lon: position.coords.longitude,
           heading: position.coords.heading,
           speedMps: position.coords.speed,
+          accuracy: position.coords.accuracy,
           time: position.timestamp || Date.now(),
         });
       },
@@ -656,6 +657,8 @@ export function createNavUi(options) {
     const drawAt = progress.snapped && !progress.offRoute ? progress.snapped : fix;
     const pov = state.camera === "close" && map.supports3d && state.view3d;
     routeLayer.setDriver(drawAt.lat, drawAt.lon, arrowHeading, { pov });
+    routeLayer.setProgress?.(progress.offRoute ? 0 : progress.progressMeters);
+    routeLayer.setAccuracy?.(fix.lat, fix.lon, state.simulating ? 0 : fix.accuracy);
     if (state.camera === "close") {
       // If the driver already zoomed out, leave the wider view alone
       // until they tap Recenter. Also pause follow while a finger or
