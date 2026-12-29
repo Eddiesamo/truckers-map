@@ -200,10 +200,9 @@ button { cursor: pointer; }
 
 .quick-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
-  overflow-x: auto;
-  padding-bottom: 2px;
 }
 
 .quick-filters button {
@@ -549,7 +548,7 @@ input:focus-visible {
 .route-panel {
   position: absolute;
   z-index: 820;
-  top: calc(86px + env(safe-area-inset-top));
+  top: calc(142px + env(safe-area-inset-top));
   left: 12px;
   right: 12px;
   max-height: min(62vh, 560px);
@@ -904,7 +903,7 @@ input:focus-visible {
 .truck-panel {
   position: absolute;
   z-index: 870;
-  top: calc(86px + env(safe-area-inset-top));
+  top: calc(142px + env(safe-area-inset-top));
   left: 12px;
   right: 12px;
   padding: 14px;
@@ -1099,7 +1098,7 @@ body.nav-mode .truck-panel {
 .maplibregl-canvas { outline: none; }
 
 .maplibregl-ctrl-top-right {
-  top: calc(86px + env(safe-area-inset-top));
+  top: calc(142px + env(safe-area-inset-top));
 }
 
 .maplibregl-ctrl-bottom-left,
@@ -1132,7 +1131,7 @@ body.nav-mode .leaflet-top.leaflet-right {
 body.nav-mode .details { display: none; }
 
 .leaflet-top.leaflet-right {
-  top: calc(86px + env(safe-area-inset-top));
+  top: calc(142px + env(safe-area-inset-top));
 }
 
 .leaflet-bottom.leaflet-left {
@@ -1162,13 +1161,13 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   .tagline { display: none; }
   .layers { grid-template-columns: 1fr 1fr; }
   .leaflet-top.leaflet-right {
-    top: calc(248px + env(safe-area-inset-top));
+    top: calc(300px + env(safe-area-inset-top));
   }
   .details {
     bottom: calc(108px + env(safe-area-inset-bottom));
   }
   .route-panel {
-    top: calc(248px + env(safe-area-inset-top));
+    top: calc(300px + env(safe-area-inset-top));
   }
   #directions-btn { padding: 0 10px; }
   #search-form { flex-wrap: wrap; }
@@ -1178,7 +1177,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   body.route-open .maplibregl-ctrl-top-right { display: none; }
   .nav-banner { grid-template-columns: 1fr; }
   .nav-maneuver { min-width: 0; }
-  .truck-panel { top: calc(248px + env(safe-area-inset-top)); }
+  .truck-panel { top: calc(300px + env(safe-area-inset-top)); }
   .truck-grid { grid-template-columns: 1fr; }
   #nav-distance { font-size: 32px; }
   #nav-street { font-size: 16px; }
@@ -1196,7 +1195,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   .nav-speed, .nav-limit { width: 58px; height: 58px; }
   #nav-eta { font-size: 18px; }
   .maplibregl-ctrl-top-right {
-    top: calc(248px + env(safe-area-inset-top));
+    top: calc(300px + env(safe-area-inset-top));
   }
 }
 

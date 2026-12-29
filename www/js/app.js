@@ -17,7 +17,7 @@ import {
 import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
-import { placesAlongRoute } from "./places.js";
+import { formatPlace, placesAlongRoute } from "./places.js";
 
 const statusEl = document.querySelector("#status");
 const retryButton = document.querySelector("#retry-btn");
@@ -91,10 +91,13 @@ retryButton.addEventListener("click", () => {
   refresh();
 });
 layersButton.addEventListener("click", () => {
+  hideSearchResults();
   const open = layersDrawer.hidden;
   layersDrawer.hidden = !open;
   layersButton.setAttribute("aria-expanded", String(open));
 });
+document.querySelector("#directions-btn").addEventListener("click", hideSearchResults);
+document.querySelector("#truck-btn").addEventListener("click", hideSearchResults);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     hideSearchResults();
@@ -222,7 +225,7 @@ function paintRouteStops() {
     const place = hit.place;
     const button = document.createElement("button");
     button.type = "button";
-    const name = place.tags?.name || place.tags?.brand || categoryById(place.category)?.label || "Stop";
+    const name = formatPlace(place).title;
     button.innerHTML = `<strong></strong><span></span>`;
     button.querySelector("strong").textContent = name;
     button.querySelector("span").textContent = `${formatDistance(hit.meters)} off route`;
