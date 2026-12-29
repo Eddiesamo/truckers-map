@@ -832,6 +832,12 @@ input:focus-visible {
   top: calc(86px + env(safe-area-inset-top));
 }
 
+.maplibregl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-right,
+.leaflet-bottom {
+  bottom: calc(78px + env(safe-area-inset-bottom));
+}
+
 .maplibregl-ctrl-group {
   background: #1a232c;
   border: 1px solid #2c3946;

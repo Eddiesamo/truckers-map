@@ -54,10 +54,10 @@ export const ROUTE_STYLE = {
 // Close 3D driving zoom makes a fixed 8px line look thin next to
 // the amber interstates. These grow with zoom.
 export const ROUTE_WIDTHS = {
-  glow: ["interpolate", ["linear"], ["zoom"], 10, 14, 14, 20, 17, 28, 20, 34],
-  casing: ["interpolate", ["linear"], ["zoom"], 10, 10, 14, 15, 17, 22, 20, 28],
-  fill: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 11, 17, 16, 20, 22],
-  dash: ["interpolate", ["linear"], ["zoom"], 10, 1.8, 17, 3.2, 20, 4],
+  glow: ["interpolate", ["linear"], ["zoom"], 10, 16, 14, 24, 17, 36, 20, 42],
+  casing: ["interpolate", ["linear"], ["zoom"], 10, 12, 14, 18, 17, 28, 20, 34],
+  fill: ["interpolate", ["linear"], ["zoom"], 10, 8, 14, 13, 17, 20, 20, 26],
+  dash: ["interpolate", ["linear"], ["zoom"], 10, 2, 17, 3.6, 20, 4.4],
 };
 
 export const ROAD_HIERARCHY = [

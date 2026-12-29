@@ -135,5 +135,5 @@ test("the active route uses a thick cyan line with a dark casing", () => {
   assert.ok(ROUTE_STYLE.glowWidth > ROUTE_STYLE.casingWidth);
   assert.equal(ROUTE_WIDTHS.fill[0], "interpolate");
   const fillAtPov = ROUTE_WIDTHS.fill[ROUTE_WIDTHS.fill.indexOf(17) + 1];
-  assert.ok(fillAtPov >= 16);
+  assert.ok(fillAtPov >= 20);
 });

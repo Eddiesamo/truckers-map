@@ -363,7 +363,7 @@ function createGlHazardLayer(gl, whenReady) {
           });
           markers.push(
             new maplibregl.Marker({ element: el, anchor: "center" })
-              .setLngLat([hazard.lon, hazard.lat])
+              .setLngLat([hazard.lon, hazard.lat + 0.00018])
               .addTo(gl)
           );
         }
@@ -798,14 +798,22 @@ function formatTitle(place) {
 }
 
 function spreadOut(place, drawn) {
-  let lat = place.lat;
-  let lon = place.lon;
-  let guard = 0;
-  while (drawn.some((other) => metersBetween({ lat, lon }, other) < 18) && guard < 4) {
-    lat += 0.00018;
-    guard += 1;
+  const steps = [
+    [0, 0],
+    [0.00022, 0],
+    [0, 0.00022],
+    [-0.00022, 0],
+    [0, -0.00022],
+    [0.00022, 0.00022],
+    [-0.00022, 0.00022],
+    [0.00022, -0.00022],
+  ];
+  for (const [dLat, dLon] of steps) {
+    const lat = place.lat + dLat;
+    const lon = place.lon + dLon;
+    if (!drawn.some((other) => metersBetween({ lat, lon }, other) < 22)) return [lat, lon];
   }
-  return [lat, lon];
+  return [place.lat + 0.0003, place.lon + 0.0003];
 }
 
 function pinIcon(category, place, selectedId) {
