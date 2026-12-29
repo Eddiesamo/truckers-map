@@ -324,10 +324,10 @@ function updateStatus() {
   if (state.reduced && state.layers.fuel) {
     text += " · Full fuel list skipped — the data server was busy.";
   } else if (state.mode === "trucks" && state.layers.fuel) {
-    text += " · Zoom in to load every fuel station.";
+    text += " · Zoom in for all fuel.";
   }
   if (map.getZoom() < 14 && state.layers.low_clearance) {
-    text += " · Zoom in for low-clearance badges.";
+    text += " · Zoom in for heights.";
   }
   setStatus(text);
 }
