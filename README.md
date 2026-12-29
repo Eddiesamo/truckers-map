@@ -31,6 +31,8 @@ To check the tag logic and the navigation math without a browser:
 node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs
 ```
 
+The navigation tests also cover the truck profile, Valhalla route parsing, speed-limit tags, and restriction conflicts.
+
 ## How the project is laid out
 
 `www` is the app. Everything the browser loads lives there. That is also the folder a future iPhone or Android wrapper will copy (see below).
@@ -49,7 +51,10 @@ node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs
 | `www/js/map.js` | The map, colored dots, hazard overlays, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |
-| `www/js/routing.js` | Fetches a driving route. Swap this file (or the knobs in config.js) for truck routing later |
+| `www/js/routing.js` | Fetches a truck route from Valhalla, or a car route from OSRM if that server fails |
+| `www/js/truck-profile.js` | Saved height, width, length, weight, axles, and hazmat |
+| `www/js/speedlimit.js` | Posted speed limit from OpenStreetMap, only when a `maxspeed` tag is there |
+| `www/js/restrictions.js` | Checks the drawn route against the saved truck profile |
 | `www/js/nav.js` | Distance, turn text, step progress, and off-route math |
 | `www/js/nav-ui.js` | Directions panel, turn list, live GPS, Simulate, and voice |
 | `www/sw.js` | Saves the app shell on the phone so the page opens offline |
@@ -115,23 +120,22 @@ Below zoom 14, Fuel only shows stations someone tagged as diesel. Zoom in and Fu
 This version can plan a drive and follow it turn by turn. It is a first navigation layer, not truck-legal routing.
 
 1. Tap **Directions**. Start defaults to **Current location** when the browser can share GPS. You can also type a city or address.
-2. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
-3. **Get directions** draws the route, fits the map, and shows miles and drive time. **Show turns** opens the step list.
-4. **Start Navigation** uses live GPS and a first-person driving view: a top-down semi-truck sits near the bottom-center, the map slides underneath, and the camera turns so the road ahead stays at the top of the screen. The truck uses GPS heading while moving and freezes when stopped so a noisy compass does not spin the cab. The HUD shows the next turn, road name, arrival time, miles to go, and speed in mph. **Overview** flattens the map and shows the whole route. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same camera and a realistic mph readout so you can try it at a desk. If you leave the line, the app asks for a new route from where you are.
+2. Tap **Truck** and save height, width, length, gross weight, axle count, and whether the load is hazardous. Defaults are a typical US semi: 13'6", 8.5 ft wide, 70 ft, 80,000 lb, 5 axles.
+3. Type a destination, or open a truck stop / fuel / parking card and tap **Navigate here**.
+4. **Get directions** asks the public Valhalla server for a truck route that uses those settings. If that server is busy, the app falls back to a standard car route and says so. It then checks OpenStreetMap for posted height, weight, width, length, truck, and hazmat limits that still conflict with the profile.
+5. **Start Navigation** uses live GPS and a first-person driving view. The top panel shows a large turn arrow, distance to the turn, street name, the maneuver, the following maneuver, miles left, ETA, current speed, and a speed-limit sign when OpenStreetMap has a reliable `maxspeed` tag. **Overview** flattens the map. **3D POV** or **Recenter** brings the driving view back. **Simulate** uses the same camera so you can try it at a desk.
 5. **Simulate** walks the same route on a computer with no GPS, so you can try the banner, step changes, and voice at a desk. **End Navigation** returns to the normal map.
 
-The route panel always says **Standard car route — truck restrictions coming next.** The public routing server does not know about low bridges, weight limits, hazmat, or designated truck routes. Do not treat this line as a truck-safe path.
+A Valhalla truck route says it used your profile. A fallback car route says the truck server was unavailable. Either way, posted signs still win. Missing OSM tags mean “not filled in,” not “no limit.”
 
-### Where to plug in truck routing later
+### Where to plug in another router later
 
 The map, turn list, and live navigation only read the route object from `www/js/routing.js` (`coordinates`, `steps`, miles, and time). They do not call the routing server themselves.
 
-- Change `OSRM_URL` and `ROUTING_PROFILE` in `www/js/config.js` if you stand up a truck-aware OSRM (or compatible) server.
+- Change `VALHALLA_URL` in `www/js/config.js` if you host your own Valhalla.
 - Or replace `fetchRoute()` in `www/js/routing.js` with another provider that still returns that same object.
 
-Keep the honest disclaimer in the route panel until the new provider actually avoids truck restrictions.
-
-The public demo server is `https://router.project-osrm.org`. It is free, needs no API key, and is meant for light use. A busy app should host its own router.
+The truck router is `https://valhalla1.openstreetmap.de/route`. The car fallback is `https://router.project-osrm.org`. Both are free, need no API key, and are meant for light use. A busy app should host its own router.
 
 ## Install it on a phone
 

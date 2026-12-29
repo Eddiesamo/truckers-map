@@ -30,6 +30,13 @@ import {
 } from "./nav.js";
 import { pickBestPlace } from "./geocode.js";
 import { fetchRoute } from "./routing.js";
+import { checkRouteRestrictions } from "./restrictions.js";
+import { lookupSpeedLimit } from "./speedlimit.js";
+import {
+  formatProfileSummary,
+  loadTruckProfile,
+  saveTruckProfile,
+} from "./truck-profile.js";
 
 const ICONS = {
   depart: "↑",
@@ -77,12 +84,20 @@ export function createNavUi(options) {
   const navInstruction = document.querySelector("#nav-instruction");
   const navRemaining = document.querySelector("#nav-remaining");
   const navEta = document.querySelector("#nav-eta");
-  const navRoad = document.querySelector("#nav-road");
-  const navRoadBar = document.querySelector("#nav-road-bar");
-  const navRoadBarName = document.querySelector("#nav-road-bar-name");
+  const navStreet = document.querySelector("#nav-street");
+  const navThen = document.querySelector("#nav-then");
+  const navAlert = document.querySelector("#nav-alert");
+  const navLimit = document.querySelector("#nav-limit");
+  const navLimitValue = document.querySelector("#nav-limit-value");
   const navProgressBar = document.querySelector("#nav-progress-bar");
   const navSpeed = document.querySelector("#nav-speed");
   const navSpeedValue = document.querySelector("#nav-speed-value");
+  const routeProfile = document.querySelector("#route-profile");
+  const routeWarnings = document.querySelector("#route-warnings");
+  const truckButton = document.querySelector("#truck-btn");
+  const truckPanel = document.querySelector("#truck-panel");
+  const truckSave = document.querySelector("#truck-save");
+  const truckSummary = document.querySelector("#truck-summary");
   const navBar = document.querySelector("#nav-bar");
   const overviewButton = document.querySelector("#nav-overview");
   const followButton = document.querySelector("#nav-follow");
@@ -114,16 +129,39 @@ export function createNavUi(options) {
     headingFix: null,
     travelHeading: null,
     planToken: 0,
+    truck: loadTruckProfile(),
+    speedLimit: null,
+    lastLimitAt: 0,
+    lastLimitPoint: null,
+    limitController: null,
+    routeWarnings: [],
   };
 
   disclaimer.textContent = ROUTE_DISCLAIMER;
+  paintTruckForm();
   paintVoice();
   paintCamera();
 
   directionsButton.addEventListener("click", () => {
     hideDetails();
+    truckPanel.hidden = true;
+    truckButton.setAttribute("aria-expanded", "false");
     if (panel.hidden) openPlanner();
     else closePlanner();
+  });
+  truckButton.addEventListener("click", () => {
+    hideDetails();
+    const open = truckPanel.hidden;
+    truckPanel.hidden = !open;
+    truckButton.setAttribute("aria-expanded", String(open));
+    if (open) closePlanner();
+  });
+  truckSave.addEventListener("click", () => {
+    state.truck = saveTruckProfile(readTruckForm());
+    paintTruckForm();
+    truckPanel.hidden = true;
+    truckButton.setAttribute("aria-expanded", "false");
+    setStatus("Truck profile saved. New routes will use these limits.");
   });
   startGpsButton.addEventListener("click", () => {
     useCurrentLocationAsStart();
@@ -350,19 +388,33 @@ export function createNavUi(options) {
 
   async function loadRoute(start, end) {
     const token = ++state.planToken;
-    const route = await fetchRoute(start, end);
+    const route = await fetchRoute(start, end, { truckProfile: state.truck });
     if (token !== state.planToken) return;
     state.route = route;
     routeLayer.show(route);
     routeLayer.fit();
     paintRoute(route);
     setStatus(`${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`);
+    checkRouteRestrictions(route, state.truck)
+      .then((warnings) => {
+        if (token !== state.planToken) return;
+        state.routeWarnings = warnings;
+        paintRouteWarnings(warnings);
+      })
+      .catch(() => {
+        if (token !== state.planToken) return;
+        state.routeWarnings = [];
+        paintRouteWarnings([]);
+      });
   }
 
   function paintRoute(route) {
     summary.hidden = false;
     summary.querySelector("#route-miles").textContent = formatDistance(route.distanceMeters);
     summary.querySelector("#route-time").textContent = formatDuration(route.durationSeconds);
+    disclaimer.textContent = route.disclaimer || ROUTE_DISCLAIMER;
+    routeProfile.textContent = formatProfileSummary(state.truck);
+    paintRouteWarnings(state.routeWarnings);
     startNavButton.hidden = false;
     simulateButton.hidden = false;
     clearButton.hidden = false;
@@ -438,9 +490,8 @@ export function createNavUi(options) {
     document.body.classList.add("nav-mode");
     banner.hidden = false;
     navBar.hidden = false;
-    navSpeed.hidden = false;
-    navRoadBar.hidden = false;
     topbar.hidden = true;
+    truckPanel.hidden = true;
     bottombar.hidden = true;
     paintCamera();
     enterCloseView();
@@ -558,16 +609,30 @@ export function createNavUi(options) {
     const showStep = progress.currentStep?.maneuverType === "depart" && progress.distanceToManeuver > 30
       ? progress.nextStep || progress.currentStep
       : upcoming;
-    navIcon.textContent = ICONS[showStep?.icon] || "↑";
+    navIcon.innerHTML = maneuverSvg(showStep?.icon || "straight");
     navDistance.textContent = progress.arrived ? "Arrived" : formatDistance(progress.distanceToManeuver);
+    const showIndex = state.route.steps.indexOf(showStep);
+    let thenIndex = showIndex + 1;
+    while (
+      thenIndex < state.route.steps.length &&
+      formatManeuver(state.route.steps[thenIndex]) === formatManeuver(showStep || {})
+    ) {
+      thenIndex += 1;
+    }
+    const thenStep = state.route.steps[thenIndex] || null;
+    const road =
+      streetLabel(showStep) ||
+      streetLabel(thenStep) ||
+      streetLabel(progress.currentStep) ||
+      "On route";
+    navStreet.textContent = road;
     navInstruction.textContent = progress.offRoute
       ? "Off route — recalculating if you stay off the line."
       : formatManeuver(showStep || {});
-    navRemaining.textContent = `${formatDistance(progress.remainingMeters)} to go`;
-    navEta.textContent = formatEtaClock(progress.remainingSeconds);
-    const road = streetLabel(progress.currentStep) || "On route";
-    navRoad.textContent = road;
-    navRoadBarName.textContent = road;
+    navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
+    navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
+    navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
+    navEta.textContent = `ETA ${formatEtaClock(progress.remainingSeconds)}`;
     const ratio = routeProgressRatio(progress.remainingMeters, state.route.distanceMeters);
     navProgressBar.style.width = `${Math.round(ratio * 100)}%`;
     let speedMps = Number(fix?.speedMps);
@@ -578,8 +643,91 @@ export function createNavUi(options) {
         time: fix.time || Date.now(),
       });
     }
-    navSpeedValue.textContent = formatSpeedMph(speedMps);
+    const mph = Number(formatSpeedMph(speedMps));
+    navSpeedValue.textContent = String(mph);
+    navSpeed.classList.toggle("is-over", Boolean(state.speedLimit && mph > state.speedLimit.mph + 2));
     state.lastSpeedFix = { lat: fix.lat, lon: fix.lon, time: fix.time || Date.now() };
+    paintLimit();
+    maybeLookupLimit(fix, streetLabel(progress.currentStep) || road);
+    paintNavAlert();
+  }
+
+  function paintLimit() {
+    if (!state.speedLimit) {
+      navLimit.hidden = true;
+      return;
+    }
+    navLimit.hidden = false;
+    navLimitValue.textContent = String(state.speedLimit.mph);
+  }
+
+  function maybeLookupLimit(fix, roadName) {
+    const movedFar =
+      !state.lastLimitPoint ||
+      Math.abs(state.lastLimitPoint.lat - fix.lat) > 0.0012 ||
+      Math.abs(state.lastLimitPoint.lon - fix.lon) > 0.0012;
+    if (!movedFar && Date.now() - state.lastLimitAt < 12000) return;
+    state.lastLimitAt = Date.now();
+    state.lastLimitPoint = { lat: fix.lat, lon: fix.lon };
+    state.limitController?.abort();
+    const controller = new AbortController();
+    state.limitController = controller;
+    lookupSpeedLimit(fix.lat, fix.lon, roadName, { signal: controller.signal })
+      .then((limit) => {
+        if (!state.navigating) return;
+        // Keep the last posted limit if this lookup found no tag.
+        // A blank sign every few seconds is worse than a slightly
+        // stale limit on the same highway.
+        if (limit) state.speedLimit = limit;
+        paintLimit();
+      })
+      .catch(() => {});
+  }
+
+  function paintNavAlert() {
+    const warning = state.routeWarnings[0];
+    navAlert.hidden = !warning;
+    navAlert.textContent = warning
+      ? `${warning.name}: ${warning.reasons.join(" · ")}`
+      : "";
+  }
+
+  function paintRouteWarnings(warnings) {
+    if (!routeWarnings) return;
+    if (!warnings?.length) {
+      routeWarnings.hidden = true;
+      routeWarnings.textContent = "";
+      return;
+    }
+    routeWarnings.hidden = false;
+    routeWarnings.textContent = warnings
+      .slice(0, 3)
+      .map((item) => `${item.name}: ${item.reasons.join(", ")}`)
+      .join(" · ");
+  }
+
+  function readTruckForm() {
+    return {
+      heightFt: document.querySelector("#truck-height-ft").value,
+      heightIn: document.querySelector("#truck-height-in").value,
+      widthFt: document.querySelector("#truck-width").value,
+      lengthFt: document.querySelector("#truck-length").value,
+      weightLb: document.querySelector("#truck-weight").value,
+      axles: document.querySelector("#truck-axles").value,
+      hazmat: document.querySelector("#truck-hazmat").checked,
+    };
+  }
+
+  function paintTruckForm() {
+    const truck = state.truck;
+    document.querySelector("#truck-height-ft").value = truck.heightFt;
+    document.querySelector("#truck-height-in").value = truck.heightIn;
+    document.querySelector("#truck-width").value = truck.widthFt;
+    document.querySelector("#truck-length").value = truck.lengthFt;
+    document.querySelector("#truck-weight").value = truck.weightLb;
+    document.querySelector("#truck-axles").value = truck.axles;
+    document.querySelector("#truck-hazmat").checked = truck.hazmat;
+    truckSummary.textContent = formatProfileSummary(truck);
   }
 
   function maybeSpeak(progress) {
@@ -647,9 +795,9 @@ export function createNavUi(options) {
     document.body.classList.remove("nav-mode");
     banner.hidden = true;
     navBar.hidden = true;
-    navSpeed.hidden = true;
-    navRoadBar.hidden = true;
     topbar.hidden = false;
+    state.speedLimit = null;
+    state.limitController?.abort();
     bottombar.hidden = false;
     routeLayer.hideDriver();
     map.stopFollow?.();
@@ -685,4 +833,26 @@ export function createNavUi(options) {
     closePlanner,
     openPlanner,
   };
+}
+
+function maneuverSvg(icon) {
+  const paths = {
+    left: "M4 11h9.2L10 7.8 11.4 6.4 18.8 13.8 11.4 21.2 10 19.8 13.2 16.6H4z",
+    right: "M20 11h-9.2L14 7.8 12.6 6.4 5.2 13.8 12.6 21.2 14 19.8 10.8 16.6H20z",
+    "slight-left": "M12 21V11.2L8.6 14.6 7.2 13.2 13 7.4l1.4 1.4L12.2 11H16v2h-4v8z",
+    "slight-right": "M12 21V11.2l3.4 3.4 1.4-1.4L11 7.4 9.6 8.8 11.8 11H8v2h4v8z",
+    "fork-left": "M11 21v-8.5L6.2 7.7 7.6 6.3 12 10.7V3h2v8.2l3.2-3.2 1.4 1.4L13 15.2V21z",
+    "fork-right": "M13 21v-8.5l4.8-4.8-1.4-1.4L12 10.7V3h-2v8.2L6.8 8.1 5.4 9.5 11 15.2V21z",
+    straight: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
+    depart: "M11 20V9.8L8.4 12.4 7 11l5-5 5 5-1.4 1.4L13 9.8V20z",
+    arrive: "M12 3a7 7 0 0 0-7 7c0 5.2 7 11 7 11s7-5.8 7-11a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 7a2.5 2.5 0 0 1 0 5.5z",
+    uturn: "M8 19V11a4 4 0 0 1 8 0v2h-2v-2a2 2 0 0 0-4 0v8H8zm8-1-3 3-1.4-1.4L13.2 18H16z",
+    ramp: "M7 19V9h6l-2-2 1.4-1.4L17.8 11l-5.4 5.4L11 15l2-2H9v6z",
+    merge: "M7 19V9h6l-2-2 1.4-1.4L17.8 11l-5.4 5.4L11 15l2-2H9v6z",
+    "fork-left": "M16 5 8 13v-3H6v8h8v-2h-3l8-8z",
+    "fork-right": "M8 5l8 8v-3h2v8H10v-2h3L5 8z",
+    roundabout: "M12 5a7 7 0 1 0 6.3 10H16a5 5 0 1 1 1-3h-3l3 3 3-3h-2.1A7 7 0 0 0 12 5z",
+  };
+  const d = paths[icon] || paths.straight;
+  return `<svg viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><path fill="currentColor" d="${d}"></path></svg>`;
 }

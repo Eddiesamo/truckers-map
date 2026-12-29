@@ -653,9 +653,9 @@ input:focus-visible {
   top: calc(10px + env(safe-area-inset-top));
   left: 12px;
   right: 12px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(280px, 1.4fr) minmax(220px, 0.8fr);
   gap: 10px;
-  align-items: stretch;
   background: transparent;
   color: var(--text);
   padding: 0;
@@ -663,70 +663,124 @@ input:focus-visible {
 
 .nav-maneuver,
 .nav-trip,
-.nav-speed,
-.nav-road-bar {
-  background: rgba(16, 22, 28, 0.94);
+.truck-panel {
+  background: rgba(12, 18, 24, 0.96);
   color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
   box-shadow: var(--shadow);
 }
 
 .nav-maneuver {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding: 12px;
-  flex: 0 1 320px;
-  min-width: 220px;
+  padding: 14px;
 }
 
 .nav-icon {
-  width: 64px;
-  height: 64px;
+  width: 84px;
+  height: 84px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--cyan);
   color: #042028;
-  font-size: 34px;
   flex: 0 0 auto;
 }
 
+.nav-maneuver-copy { min-width: 0; }
+
 #nav-distance {
   display: block;
-  font-size: 32px;
-  line-height: 1.1;
+  font-size: 40px;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
 }
 
-#nav-instruction {
+#nav-street {
   margin: 4px 0 0;
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.nav-trip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.nav-road { flex: 1; min-width: 0; }
-
-#nav-road {
-  display: block;
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+#nav-instruction {
+  margin: 2px 0 0;
+  font-size: 16px;
+  line-height: 1.25;
+  color: #d5e4ef;
+}
+
+#nav-then {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nav-trip {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.nav-gauges {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.nav-speed,
+.nav-limit {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border-radius: 50%;
+}
+
+.nav-speed {
+  background: #10202a;
+  border: 3px solid var(--cyan);
+}
+
+.nav-speed.is-over {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.nav-limit {
+  background: #f8fafc;
+  color: #111827;
+  border: 4px solid #dc2626;
+  border-radius: 12px;
+  width: 64px;
+  height: 72px;
+}
+
+.nav-limit span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+#nav-limit-value {
+  font-size: 26px;
+  line-height: 1;
+}
+
+#nav-speed-value {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.nav-speed span { font-size: 12px; font-weight: 700; }
+
 .nav-progress {
-  margin-top: 8px;
   height: 8px;
   border-radius: 999px;
   background: #243140;
@@ -741,46 +795,91 @@ input:focus-visible {
 }
 
 .nav-stats {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--cyan);
   font-weight: 800;
 }
 
 #nav-eta { font-size: 22px; color: var(--text); }
 
-.nav-speed {
+.nav-alert {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  font-weight: 700;
+}
+
+.truck-panel {
   position: absolute;
-  z-index: 900;
+  z-index: 870;
+  top: calc(86px + env(safe-area-inset-top));
   left: 12px;
-  bottom: calc(118px + env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  border-radius: 50%;
-}
-
-#nav-speed-value {
-  font-size: 28px;
-  line-height: 1;
-}
-
-.nav-speed span { font-size: 13px; font-weight: 700; }
-
-.nav-road-bar {
-  position: absolute;
-  z-index: 900;
-  left: 108px;
   right: 12px;
-  bottom: calc(118px + env(safe-area-inset-bottom));
-  min-height: 48px;
-  display: grid;
-  place-items: center;
-  padding: 0 12px;
+  padding: 14px;
+}
+
+.truck-panel-title {
+  margin: 0 0 10px;
   font-weight: 800;
+}
+
+.truck-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.truck-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.truck-grid input[type="number"] {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #0f151b;
+  color: var(--text);
+}
+
+.truck-pair {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.truck-pair input { width: 64px; }
+
+.truck-hazmat {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  color: var(--text) !important;
+}
+
+#truck-save {
+  margin-top: 12px;
+  min-height: 48px;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: var(--amber);
+  color: #1a1202;
+  font-weight: 800;
+}
+
+#truck-btn {
+  background: #243140;
+  color: #fff;
 }
 
 .nav-bar {
@@ -911,14 +1010,17 @@ body.nav-mode .details { display: none; }
   #search-input { flex: 1 1 100%; }
   body.route-open .leaflet-top.leaflet-right,
   body.route-open .maplibregl-ctrl-top-right { display: none; }
-  .nav-banner { flex-direction: column; }
-  .nav-maneuver { flex: 1 1 auto; min-width: 0; }
-  .nav-speed { bottom: calc(168px + env(safe-area-inset-bottom)); }
-  .nav-road-bar {
-    left: 108px;
-    right: 12px;
-    bottom: calc(168px + env(safe-area-inset-bottom));
-  }
+  .nav-banner { grid-template-columns: 1fr; }
+  .nav-maneuver { min-width: 0; }
+  .truck-panel { top: calc(196px + env(safe-area-inset-top)); }
+  .truck-grid { grid-template-columns: 1fr; }
+  #nav-distance { font-size: 32px; }
+  #nav-street { font-size: 16px; }
+  #nav-instruction { font-size: 14px; }
+  .nav-icon { width: 64px; height: 64px; }
+  .nav-maneuver, .nav-trip { padding: 10px; }
+  .nav-speed, .nav-limit { width: 58px; height: 58px; }
+  #nav-eta { font-size: 18px; }
   .maplibregl-ctrl-top-right {
     top: calc(196px + env(safe-area-inset-top));
   }
@@ -934,15 +1036,12 @@ body.nav-mode .details { display: none; }
     width: min(520px, 46vw);
   }
   .nav-banner,
-  .nav-bar {
+  .nav-bar,
+  .truck-panel {
     right: 12px;
     width: auto;
   }
-  .nav-road-bar {
-    left: 108px;
-    right: 12px;
-    width: auto;
-  }
+  .truck-panel { left: auto; width: min(420px, 38vw); }
   .nav-bar button { flex: 1 1 calc(25% - 8px); }
   .bottombar {
     left: auto;

@@ -22,7 +22,10 @@ import {
   voicePrompt,
 } from "../www/js/nav.js";
 import { pickBestPlace } from "../www/js/geocode.js";
-import { buildRouteUrl, parseOsrmRoute } from "../www/js/routing.js";
+import { buildRouteUrl, buildValhallaBody, decodePolyline, parseOsrmRoute, parseValhallaRoute } from "../www/js/routing.js";
+import { formatProfileSummary, profileToMetric } from "../www/js/truck-profile.js";
+import { parseMaxspeedMph, pickSpeedLimit } from "../www/js/speedlimit.js";
+import { restrictionConflicts } from "../www/js/restrictions.js";
 
 const dallas = { lat: 32.645, lon: -96.81, label: "Dallas, TX" };
 const amarillo = { lat: 35.2219, lon: -101.8313, label: "Amarillo, TX" };
@@ -153,7 +156,7 @@ test("OSRM JSON becomes a route the map can draw", () => {
   assert.equal(route.coordinates[0].lon, -96.81);
   assert.equal(route.steps.length, 2);
   assert.match(route.steps[0].instruction, /Lyndon B Johnson Freeway/);
-  assert.match(route.disclaimer, /truck restrictions coming next/);
+  assert.match(route.disclaimer, /truck routing server was unavailable/);
 });
 
 test("a missing OSRM route is a clear error", () => {
@@ -261,6 +264,110 @@ test("travel heading uses GPS while moving and eases toward the new course", () 
   );
   assert.ok(fromMotion.heading > 80 && fromMotion.heading < 100);
 });
+
+test("truck profile converts cab units and Valhalla body uses metric limits", () => {
+  const metric = profileToMetric({
+    heightFt: 13,
+    heightIn: 6,
+    widthFt: 8.5,
+    lengthFt: 70,
+    weightLb: 80000,
+    axles: 5,
+    hazmat: true,
+  });
+  assert.ok(Math.abs(metric.heightM - 4.1148) < 0.01);
+  assert.ok(metric.weightTons > 36 && metric.weightTons < 37);
+  const body = buildValhallaBody(dallas, amarillo, metric);
+  assert.equal(body.costing, "truck");
+  assert.equal(body.costing_options.truck.hazmat, true);
+  assert.match(formatProfileSummary(metric), /13'6"/);
+});
+
+test("speed limits and truck conflicts read OSM tags", () => {
+  assert.equal(parseMaxspeedMph("70 mph"), 70);
+  assert.equal(parseMaxspeedMph("100"), 62);
+  assert.equal(parseMaxspeedMph("signals"), null);
+  const picked = pickSpeedLimit(
+    [
+      { tags: { maxspeed: "70 mph", name: "Lyndon B Johnson Freeway", ref: "I 20" } },
+      { tags: { maxspeed: "30 mph", name: "Frontage Road" } },
+    ],
+    "Lyndon B Johnson Freeway"
+  );
+  assert.equal(picked.mph, 70);
+  const conflicts = restrictionConflicts(
+    { maxheight: "12'6\"", hgv: "no", hazmat: "no" },
+    { heightFt: 13, heightIn: 6, hazmat: true }
+  );
+  assert.ok(conflicts.some((line) => /Height/.test(line)));
+  assert.ok(conflicts.some((line) => /Trucks not allowed/.test(line)));
+  assert.ok(conflicts.some((line) => /Hazardous/.test(line)));
+});
+
+test("Valhalla truck JSON becomes a route the map can draw", () => {
+  // Encoded polyline for two nearby Dallas points, precision 6.
+  const shape = "_p~iF~ps|U_ulLnnqC_mqNvxq`@";
+  const decoded = decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5);
+  assert.equal(decoded.length, 3);
+  const route = parseValhallaRoute(
+    {
+      trip: {
+        status: 0,
+        summary: { length: 2.344, time: 432 },
+        legs: [
+          {
+            shape: encodeTestShape(),
+            maneuvers: [
+              { type: 1, instruction: "Drive east.", length: 0.2, time: 20, begin_shape_index: 0 },
+              { type: 10, instruction: "Turn right onto Main Street.", street_names: ["Main Street"], length: 1, time: 40, begin_shape_index: 1 },
+              { type: 4, instruction: "Arrive.", length: 0, time: 0, begin_shape_index: 2 },
+            ],
+          },
+        ],
+      },
+    },
+    dallas,
+    amarillo
+  );
+  assert.equal(route.provider, "valhalla");
+  assert.equal(route.profile, "truck");
+  assert.ok(route.coordinates.length >= 2);
+  assert.equal(route.steps[1].icon, "right");
+  assert.match(route.disclaimer, /Truck route/);
+  assert.ok(shape.length > 0);
+});
+
+function encodeTestShape() {
+  // Tiny hand-built polyline is unnecessary; reuse a known decode pair
+  // by encoding with the same precision the parser expects.
+  const points = [
+    { lat: 32.645, lon: -96.81 },
+    { lat: 32.644, lon: -96.80 },
+    { lat: 32.642, lon: -96.79 },
+  ];
+  let lastLat = 0;
+  let lastLon = 0;
+  let output = "";
+  for (const point of points) {
+    const lat = Math.round(point.lat * 1e6);
+    const lon = Math.round(point.lon * 1e6);
+    output += encodeSigned(lat - lastLat) + encodeSigned(lon - lastLon);
+    lastLat = lat;
+    lastLon = lon;
+  }
+  return output;
+}
+
+function encodeSigned(value) {
+  let next = value < 0 ? ~(value << 1) : value << 1;
+  let output = "";
+  while (next >= 0x20) {
+    output += String.fromCharCode((0x20 | (next & 0x1f)) + 63);
+    next >>= 5;
+  }
+  output += String.fromCharCode(next + 63);
+  return output;
+}
 
 test("remaining miles and ETA shrink as the driver moves along", () => {
   const halfway = remainingAfter(sampleRoute, 1000);

@@ -35,6 +35,7 @@
         <input id="search-input" type="search" placeholder="City or address" enterkeyhint="search" autocomplete="off" autocapitalize="words">
         <button type="submit">Search</button>
         <button type="button" id="directions-btn" aria-expanded="false" aria-controls="route-panel">Directions</button>
+        <button type="button" id="truck-btn" aria-expanded="false" aria-controls="truck-panel">Truck</button>
         <button type="button" id="locate-btn" aria-label="Find my location">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"></circle>
@@ -48,31 +49,65 @@
 
     <section id="nav-banner" class="nav-banner" hidden aria-live="polite">
       <div class="nav-maneuver">
-        <span id="nav-icon" class="nav-icon" aria-hidden="true">↑</span>
-        <div>
+        <div id="nav-icon" class="nav-icon" aria-hidden="true"></div>
+        <div class="nav-maneuver-copy">
           <strong id="nav-distance">—</strong>
+          <p id="nav-street">On route</p>
           <p id="nav-instruction">Starting navigation…</p>
+          <p id="nav-then" hidden></p>
         </div>
       </div>
       <div class="nav-trip">
-        <div class="nav-road">
-          <strong id="nav-road">On route</strong>
-          <div class="nav-progress" aria-hidden="true"><span id="nav-progress-bar"></span></div>
+        <div class="nav-gauges">
+          <div id="nav-speed" class="nav-speed">
+            <strong id="nav-speed-value">0</strong>
+            <span>mph</span>
+          </div>
+          <div id="nav-limit" class="nav-limit" hidden>
+            <span>LIMIT</span>
+            <strong id="nav-limit-value">—</strong>
+          </div>
         </div>
         <div class="nav-stats">
           <span id="nav-eta"></span>
           <span id="nav-remaining"></span>
         </div>
+        <div class="nav-progress" aria-hidden="true"><span id="nav-progress-bar"></span></div>
       </div>
+      <p id="nav-alert" class="nav-alert" hidden></p>
     </section>
 
-    <div id="nav-speed" class="nav-speed" hidden>
-      <strong id="nav-speed-value">0</strong>
-      <span>mph</span>
-    </div>
-    <div id="nav-road-bar" class="nav-road-bar" hidden>
-      <span id="nav-road-bar-name">On route</span>
-    </div>
+    <section id="truck-panel" class="truck-panel" hidden aria-label="Truck profile">
+      <p class="truck-panel-title">Truck profile</p>
+      <div class="truck-grid">
+        <label>Height
+          <span class="truck-pair">
+            <input id="truck-height-ft" type="number" min="8" max="16" step="1" inputmode="numeric">
+            <span>ft</span>
+            <input id="truck-height-in" type="number" min="0" max="11" step="1" inputmode="numeric">
+            <span>in</span>
+          </span>
+        </label>
+        <label>Width (ft)
+          <input id="truck-width" type="number" min="6" max="12" step="0.1" inputmode="decimal">
+        </label>
+        <label>Length (ft)
+          <input id="truck-length" type="number" min="20" max="120" step="1" inputmode="decimal">
+        </label>
+        <label>Gross weight (lb)
+          <input id="truck-weight" type="number" min="10000" max="120000" step="500" inputmode="numeric">
+        </label>
+        <label>Axles
+          <input id="truck-axles" type="number" min="2" max="11" step="1" inputmode="numeric">
+        </label>
+        <label class="truck-hazmat">
+          <input id="truck-hazmat" type="checkbox">
+          Hazardous materials
+        </label>
+      </div>
+      <p id="truck-summary" class="muted"></p>
+      <button type="button" id="truck-save">Save truck</button>
+    </section>
 
     <section id="route-panel" class="route-panel" hidden aria-label="Directions">
       <div class="route-fields">
@@ -99,6 +134,8 @@
           <span id="route-time"></span>
         </p>
         <p id="route-disclaimer" class="route-disclaimer"></p>
+        <p id="route-profile" class="route-disclaimer"></p>
+        <p id="route-warnings" class="hazard-warning" hidden></p>
         <div class="route-nav-actions">
           <button type="button" id="route-start-nav" hidden>Start Navigation</button>
           <button type="button" id="route-simulate" hidden>Simulate</button>
