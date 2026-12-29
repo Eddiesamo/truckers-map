@@ -124,6 +124,7 @@ async function createMapLibreMap(element, view) {
   let followTarget = null;
   let followCurrent = null;
   let followFrame = 0;
+  let followLastTick = 0;
   function markUserGesture() {
     lastUserGesture = Date.now();
   }
@@ -192,6 +193,7 @@ async function createMapLibreMap(element, view) {
     stopFollow() {
       followTarget = null;
       followCurrent = null;
+      followLastTick = 0;
       if (followFrame) cancelAnimationFrame(followFrame);
       followFrame = 0;
       gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
@@ -299,19 +301,23 @@ async function createMapLibreMap(element, view) {
   function tickFollow() {
     followFrame = 0;
     if (!followTarget || !ready) return;
+    const now = performance.now();
+    const dt = followLastTick ? Math.min(80, now - followLastTick) : 16;
+    followLastTick = now;
     if (!followCurrent) followCurrent = { ...followTarget };
     else {
-      followCurrent.lat = lerp(followCurrent.lat, followTarget.lat, 0.18);
-      followCurrent.lon = lerp(followCurrent.lon, followTarget.lon, 0.18);
-      followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, 0.28);
+      // Lock the camera to the truck so it stays planted on screen
+      // even when the browser paints slowly. Only heading eases,
+      // and that ease is based on elapsed time, not frame count.
+      followCurrent.lat = followTarget.lat;
+      followCurrent.lon = followTarget.lon;
+      const headingT = 1 - Math.exp(-dt / 90);
+      followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, headingT);
       followCurrent.height = followTarget.height;
     }
     gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height));
-    const moved =
-      Math.abs(followCurrent.lat - followTarget.lat) > 1e-7 ||
-      Math.abs(followCurrent.lon - followTarget.lon) > 1e-7 ||
-      Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180) > 0.4;
-    if (moved) followFrame = requestAnimationFrame(tickFollow);
+    const headingLeft = Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180);
+    if (headingLeft > 0.4) followFrame = requestAnimationFrame(tickFollow);
   }
 
   return api;
