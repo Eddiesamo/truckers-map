@@ -75,10 +75,17 @@ export const ROUTING_PROVIDER = "osrm";
 export const OSRM_URL = "https://router.project-osrm.org";
 export const ROUTING_PROFILE = "driving";
 
-// Shown in the route panel so a driver does not treat this first
-// version as low-bridge-safe truck routing.
+// Public Valhalla demo, no API key. Truck costing uses the saved
+// height, width, length, weight, axle load, and hazmat setting.
+export const VALHALLA_URL = "https://valhalla1.openstreetmap.de/route";
+
+export const TRUCK_ROUTE_DISCLAIMER =
+  "Truck route using your height, weight, length, width, and hazmat settings. Still obey posted signs.";
+
+// Shown when the truck router is unavailable and the app falls
+// back to a standard car route.
 export const ROUTE_DISCLAIMER =
-  "Standard car route — truck restrictions coming next.";
+  "Standard car route — the truck routing server was unavailable. Check low bridges and weight limits yourself.";
 
 // How far off the drawn line (meters) before a GPS fix counts as
 // off-route. About 260 feet: wide enough for a highway GPS wobble,
