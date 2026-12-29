@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Truckers Map">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
@@ -53,11 +54,25 @@
           <p id="nav-instruction">Starting navigation…</p>
         </div>
       </div>
-      <div class="nav-stats">
-        <span id="nav-remaining"></span>
-        <span id="nav-eta"></span>
+      <div class="nav-trip">
+        <div class="nav-road">
+          <strong id="nav-road">On route</strong>
+          <div class="nav-progress" aria-hidden="true"><span id="nav-progress-bar"></span></div>
+        </div>
+        <div class="nav-stats">
+          <span id="nav-eta"></span>
+          <span id="nav-remaining"></span>
+        </div>
       </div>
     </section>
+
+    <div id="nav-speed" class="nav-speed" hidden>
+      <strong id="nav-speed-value">0</strong>
+      <span>mph</span>
+    </div>
+    <div id="nav-road-bar" class="nav-road-bar" hidden>
+      <span id="nav-road-bar-name">On route</span>
+    </div>
 
     <section id="route-panel" class="route-panel" hidden aria-label="Directions">
       <div class="route-fields">
@@ -104,7 +119,7 @@
 
     <div id="nav-bar" class="nav-bar" hidden>
       <button type="button" id="nav-overview" aria-pressed="false">Overview</button>
-      <button type="button" id="nav-follow" aria-pressed="true">Following</button>
+      <button type="button" id="nav-follow" aria-pressed="true">3D POV</button>
       <button type="button" id="nav-voice" aria-pressed="false">Voice off</button>
       <button type="button" id="nav-end">End Navigation</button>
     </div>
@@ -131,6 +146,7 @@
     </section>
   </div>
 
+  <script src="./vendor/maplibre/maplibre-gl.js"></script>
   <script src="./vendor/leaflet/leaflet.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>

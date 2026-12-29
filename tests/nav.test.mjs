@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   cameraModeForZoom,
+  formatSpeedMph,
   formatDistance,
   formatDuration,
   formatManeuver,
@@ -12,6 +13,9 @@ import {
   pointAtDistance,
   progressAlongRoute,
   remainingAfter,
+  routeCruiseMps,
+  routeProgressRatio,
+  speedFromFixes,
   voicePrompt,
 } from "../www/js/nav.js";
 import { pickBestPlace } from "../www/js/geocode.js";
@@ -205,6 +209,19 @@ test("step progression walks from depart to the left turn to arrival", () => {
   const end = progressAlongRoute(sampleRoute.coordinates[2], sampleRoute);
   assert.equal(end.arrived, true);
   assert.ok(end.remainingMeters < 50);
+});
+
+test("speed and route progress read in cab units", () => {
+  assert.equal(formatSpeedMph(14.7), "33");
+  assert.equal(Math.round(routeCruiseMps({ distanceMeters: 1609.344, durationSeconds: 120 })), 13);
+  assert.equal(routeProgressRatio(500, 2000), 0.75);
+  const mph = formatSpeedMph(
+    speedFromFixes(
+      { lat: 32.65, lon: -96.81, time: 0 },
+      { lat: 32.65, lon: -96.809, time: 4000 }
+    )
+  );
+  assert.ok(Number(mph) > 40);
 });
 
 test("zooming out leaves close follow so Recenter can restore it", () => {

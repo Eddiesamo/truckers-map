@@ -349,6 +349,40 @@ export function cameraModeForZoom(zoom, followZoom = 16) {
   return Number(zoom) + 0.01 >= Number(followZoom) ? "close" : "free";
 }
 
+export const METERS_PER_SECOND_TO_MPH = 2.2369362921;
+
+export function metersPerSecondToMph(metersPerSecond) {
+  const value = Number(metersPerSecond);
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return value * METERS_PER_SECOND_TO_MPH;
+}
+
+export function formatSpeedMph(metersPerSecond) {
+  return String(Math.max(0, Math.round(metersPerSecondToMph(metersPerSecond))));
+}
+
+// Speed from two GPS points when the phone does not report speed.
+export function speedFromFixes(previous, current) {
+  if (!previous || !current) return 0;
+  const seconds = (Number(current.time) - Number(previous.time)) / 1000;
+  if (!(seconds > 0.2)) return 0;
+  return metersBetween(previous, current) / seconds;
+}
+
+export function routeCruiseMps(route) {
+  const duration = Number(route?.durationSeconds);
+  const distance = Number(route?.distanceMeters);
+  if (!(duration > 0) || !(distance > 0)) return 0;
+  return distance / duration;
+}
+
+export function routeProgressRatio(remainingMeters, totalMeters) {
+  const total = Number(totalMeters);
+  if (!(total > 0)) return 0;
+  const left = Math.max(0, Number(remainingMeters) || 0);
+  return Math.max(0, Math.min(1, 1 - left / total));
+}
+
 export function remainingAfter(route, progressMeters) {
   const total = route.distanceMeters || routeLengthMeters(route.coordinates);
   const remainingMeters = Math.max(0, total - Math.max(0, progressMeters));
