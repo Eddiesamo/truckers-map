@@ -5,6 +5,7 @@
 
 import { OVERPASS_ENDPOINTS, REQUEST_GAP_MS } from "./config.js";
 import { parseMaxheight, parseMaxweightTons } from "./hazards.js";
+import { nearestOnRoute } from "./nav.js";
 import { profileToMetric } from "./truck-profile.js";
 
 export function restrictionConflicts(tags, profile) {
@@ -41,7 +42,7 @@ export function conflictsFromElements(elements, profile) {
     if (!reasons.length) continue;
     found.push({
       id: `${element.type}/${element.id}`,
-      name: element.tags?.name || element.tags?.ref || "Restricted road",
+      name: element.tags?.name || element.tags?.ref || "Road on this route",
       reasons,
       tags: element.tags,
     });
@@ -49,24 +50,79 @@ export function conflictsFromElements(elements, profile) {
   return found;
 }
 
-function sampleRoute(coordinates, maxPoints = 24) {
-  if (!coordinates?.length) return [];
-  if (coordinates.length <= maxPoints) return coordinates;
-  const step = (coordinates.length - 1) / (maxPoints - 1);
-  const points = [];
-  for (let i = 0; i < maxPoints; i += 1) {
-    points.push(coordinates[Math.round(i * step)]);
-  }
-  return points;
+function padBox(box, pad) {
+  return {
+    south: box.south - pad,
+    west: box.west - pad,
+    north: box.north + pad,
+    east: box.east + pad,
+  };
 }
 
-export async function checkRouteRestrictions(route, profile, { signal } = {}) {
-  const points = sampleRoute(route?.coordinates || []);
-  if (points.length < 2) return [];
-  const line = points.map((point) => `${point.lat.toFixed(5)},${point.lon.toFixed(5)}`).join(",");
-  const query = `/* Truckers Map restrictions */\n[out:json][timeout:25];\n(\n  way(around:35,${line})["highway"]["maxheight"];\n  way(around:35,${line})["highway"]["maxweight"];\n  way(around:35,${line})["highway"]["maxwidth"];\n  way(around:35,${line})["highway"]["maxlength"];\n  way(around:35,${line})["highway"]["hgv"="no"];\n  way(around:35,${line})["highway"]["hazmat"="no"];\n);\nout tags;`;
+// Cover the whole drawn route, including long trips across states.
+// Each box stays small enough for the free Overpass server.
+export function routeCheckBoxes(coordinates, maxSpan = 0.9, pad = 0.03) {
+  const boxes = [];
+  let current = null;
+  for (const point of coordinates || []) {
+    if (!Number.isFinite(point?.lat) || !Number.isFinite(point?.lon)) continue;
+    if (!current) {
+      current = { south: point.lat, north: point.lat, west: point.lon, east: point.lon };
+      continue;
+    }
+    const next = {
+      south: Math.min(current.south, point.lat),
+      north: Math.max(current.north, point.lat),
+      west: Math.min(current.west, point.lon),
+      east: Math.max(current.east, point.lon),
+    };
+    if (next.north - next.south > maxSpan || next.east - next.west > maxSpan) {
+      boxes.push(padBox(current, pad));
+      current = { south: point.lat, north: point.lat, west: point.lon, east: point.lon };
+    } else {
+      current = next;
+    }
+  }
+  if (current) boxes.push(padBox(current, pad));
+  return boxes;
+}
 
-  await sleep(REQUEST_GAP_MS, signal);
+function wayNearRoute(element, coordinates, maxMeters = 45) {
+  const geometry = element.geometry || [];
+  const samples = geometry.length
+    ? geometry
+    : Number.isFinite(element.center?.lat)
+      ? [element.center]
+      : [];
+  for (const sample of samples) {
+    const hit = nearestOnRoute(sample, coordinates);
+    if (hit && hit.distanceMeters <= maxMeters) return true;
+  }
+  return false;
+}
+
+const LOCAL_ROADS = new Set(["residential", "service", "living_street", "unclassified"]);
+
+export function conflictsNearRoute(elements, coordinates, profile) {
+  const near = (elements || []).filter((element) => {
+    const local = LOCAL_ROADS.has(element.tags?.highway);
+    return wayNearRoute(element, coordinates, local ? 18 : 40);
+  });
+  const found = conflictsFromElements(near, profile);
+  const unique = [];
+  const seen = new Set();
+  for (const item of found) {
+    const key = `${item.name}|${item.reasons.join(",")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  return unique;
+}
+
+async function queryBox(box, signal) {
+  const bounds = `(${box.south.toFixed(4)},${box.west.toFixed(4)},${box.north.toFixed(4)},${box.east.toFixed(4)})`;
+  const query = `/* Truckers Map route limits */\n[out:json][timeout:25];\n(\n  way["highway"]["maxheight"]${bounds};\n  way["highway"]["maxweight"]${bounds};\n  way["highway"]["maxwidth"]${bounds};\n  way["highway"]["hgv"="no"]${bounds};\n  way["highway"]["hazmat"="no"]${bounds};\n);\nout tags geom;`;
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
       const response = await fetch(endpoint, {
@@ -79,13 +135,34 @@ export async function checkRouteRestrictions(route, profile, { signal } = {}) {
         signal,
       });
       if (!response.ok) continue;
-      const payload = await response.json();
-      return conflictsFromElements(payload.elements || [], profile);
+      const payload = await response.json().catch(() => null);
+      if (!payload || payload.remark || !Array.isArray(payload.elements)) continue;
+      return payload.elements;
     } catch (error) {
       if (error.name === "AbortError") throw error;
     }
   }
-  return [];
+  return null;
+}
+
+export async function checkRouteRestrictions(route, profile, { signal } = {}) {
+  const coordinates = route?.coordinates || [];
+  const boxes = routeCheckBoxes(coordinates);
+  if (!boxes.length) return [];
+  const elements = [];
+  let answered = 0;
+  for (const box of boxes) {
+    await sleep(REQUEST_GAP_MS, signal);
+    const found = await queryBox(box, signal);
+    if (!found) continue;
+    answered += 1;
+    elements.push(...found);
+  }
+  if (!answered) {
+    const error = new Error("Could not check bridges and weight limits on this route.");
+    throw error;
+  }
+  return conflictsNearRoute(elements, coordinates, profile);
 }
 
 function sleep(ms, signal) {

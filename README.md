@@ -1,6 +1,6 @@
 # Truckers Map
 
-A phone-friendly commercial truck GPS map. It shows truck stops, parking, weigh stations, rest areas, fuel, repair shops, truck-restricted roads, and low-clearance bridges from OpenStreetMap. There is no account and no API key.
+A phone-friendly commercial truck GPS map. It shows real truck stops across the USA, plus parking, weigh stations, rest areas, repair shops, truck-restricted roads, and low-clearance bridges from OpenStreetMap. Ordinary gas stations stay off the map. There is no account and no API key.
 
 The whole app is plain HTML, CSS, and JavaScript in the `www` folder. Open a file, change it, refresh the browser. There is no build step.
 
@@ -23,7 +23,7 @@ Any other static server is fine too, as long as the site root is `www`:
 npx serve www
 ```
 
-The map opens on south Dallas, near the Pilot on Lancaster Road and the Love’s on I-20. Search for `Amarillo, TX` to jump to the truck stops along I-40. The first download for a new area can take several seconds — the status line at the bottom tells you what is happening.
+The map opens on south Dallas, near the Pilot on Lancaster Road and the Love’s on I-20. Truck stops for the whole United States are saved with the app, so they show up quickly in any state, including when you zoom out. Search for `Los Angeles, CA`, `Chicago, IL`, or `Amarillo, TX` to jump to another freight area. After you get directions, the route card checks that trip for low bridges and weight limits.
 
 To check the tag logic and the navigation math without a browser:
 
@@ -46,6 +46,8 @@ The navigation tests also cover the truck profile, Valhalla route parsing, speed
 | `www/js/hazards.js` | Reads `maxheight`, `maxweight`, and `hgv=no` tags |
 | `www/js/places.js` | How a map dot is named, and what the place card shows |
 | `www/js/overpass.js` | Downloads places and hazard overlays for the area you are looking at |
+| `www/js/truck-stops.js` | Loads the saved USA truck-stop list so stops appear without waiting on Overpass |
+| `www/data/us-truck-stops.json` | Truck stops filtered from OpenStreetMap: travel centers, and other stops with truck parking or showers |
 | `www/js/geocode.js` | The city/address search |
 | `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a light, simple driving map |
 | `www/js/map.js` | The map, colored dots, hazard overlays, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
@@ -54,7 +56,7 @@ The navigation tests also cover the truck profile, Valhalla route parsing, speed
 | `www/js/routing.js` | Fetches a truck route from Valhalla, or a car route from OSRM if that server fails |
 | `www/js/truck-profile.js` | Saved height, width, length, weight, axles, and hazmat |
 | `www/js/speedlimit.js` | Posted speed limit from OpenStreetMap, only when a `maxspeed` tag is there |
-| `www/js/restrictions.js` | Checks the drawn route against the saved truck profile |
+| `www/js/restrictions.js` | Checks the drawn route, including long trips, for low bridges, weight limits, and roads that ban trucks |
 | `www/js/nav.js` | Distance, turn text, step progress, and off-route math |
 | `www/js/nav-ui.js` | Directions panel, turn list, live GPS, Simulate, and voice |
 | `www/sw.js` | Saves the app shell on the phone so the page opens offline |

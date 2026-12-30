@@ -35,7 +35,7 @@ import {
 import { buildRouteUrl, buildValhallaBody, decodePolyline, parseOsrmRoute, parseValhallaRoute } from "../www/js/routing.js";
 import { formatProfileSummary, profileToMetric } from "../www/js/truck-profile.js";
 import { parseMaxspeedMph, pickSpeedLimit } from "../www/js/speedlimit.js";
-import { restrictionConflicts } from "../www/js/restrictions.js";
+import { conflictsNearRoute, restrictionConflicts, routeCheckBoxes } from "../www/js/restrictions.js";
 
 const dallas = { lat: 32.645, lon: -96.81, label: "Dallas, TX" };
 const amarillo = { lat: 35.2219, lon: -101.8313, label: "Amarillo, TX" };
@@ -312,6 +312,36 @@ test("speed limits and truck conflicts read OSM tags", () => {
   assert.ok(conflicts.some((line) => /Height/.test(line)));
   assert.ok(conflicts.some((line) => /Trucks not allowed/.test(line)));
   assert.ok(conflicts.some((line) => /Hazardous/.test(line)));
+});
+
+test("a long route is split into boxes that can be checked for bridges and weights", () => {
+  const route = [];
+  for (let i = 0; i <= 20; i += 1) {
+    route.push({ lat: 32.7 + i * 0.4, lon: -96.8 - i * 0.3 });
+  }
+  const boxes = routeCheckBoxes(route);
+  assert.ok(boxes.length >= 2);
+  assert.ok(boxes.every((box) => box.north - box.south < 1.1 && box.east - box.west < 1.1));
+  const warnings = conflictsNearRoute(
+    [
+      {
+        type: "way",
+        id: 1,
+        tags: { name: "Low bridge", maxheight: "12'6\"", highway: "secondary" },
+        geometry: [{ lat: 32.7, lon: -96.8 }, { lat: 32.701, lon: -96.8 }],
+      },
+      {
+        type: "way",
+        id: 2,
+        tags: { name: "Far bridge", maxheight: "12'0\"", highway: "secondary" },
+        geometry: [{ lat: 33.4, lon: -97.6 }, { lat: 33.401, lon: -97.6 }],
+      },
+    ],
+    route,
+    { heightFt: 13, heightIn: 6 }
+  );
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].name, "Low bridge");
 });
 
 test("Valhalla truck JSON becomes a route the map can draw", () => {
