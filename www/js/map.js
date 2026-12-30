@@ -525,6 +525,7 @@ function createGlRouteLayer(gl, whenReady, api) {
   let driver = null;
   let ends = [];
   let routeCoords = [];
+  let constructionZones = [];
 
   function clearEnds() {
     for (const marker of ends) marker.remove();
@@ -581,6 +582,10 @@ function createGlRouteLayer(gl, whenReady, api) {
       },
       layout: { "line-cap": "round", "line-join": "round" },
     });
+    gl.addSource("route-construction", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
     gl.addLayer({
       id: "route-glow",
       type: "line",
@@ -627,10 +632,37 @@ function createGlRouteLayer(gl, whenReady, api) {
       },
       layout: { "line-cap": "round", "line-join": "round" },
     });
+    gl.addLayer({
+      id: "route-construction",
+      type: "line",
+      source: "route-construction",
+      paint: {
+        "line-color": "#f59e0b",
+        "line-width": 8,
+        "line-opacity": 0.95,
+        "line-dasharray": [1.2, 1.1],
+      },
+      layout: { "line-cap": "round", "line-join": "round" },
+    });
   }
 
   function emptyLine() {
     return { type: "Feature", geometry: { type: "LineString", coordinates: [] } };
+  }
+
+  function constructionData(zones) {
+    return {
+      type: "FeatureCollection",
+      features: (zones || [])
+        .filter((zone) => zone.geometry?.length > 1)
+        .map((zone) => ({
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: zone.geometry.map((point) => [point.lon, point.lat]),
+          },
+        })),
+    };
   }
 
   function lineData(coordinates) {
@@ -649,6 +681,9 @@ function createGlRouteLayer(gl, whenReady, api) {
       whenReady(() => {
         ensureLayers();
         gl.getSource("route-line").setData(lineData(routeCoords));
+        if (gl.getSource("route-construction")) {
+          gl.getSource("route-construction").setData(constructionData(constructionZones));
+        }
         addEnds(routeCoords);
       });
     }
@@ -656,6 +691,13 @@ function createGlRouteLayer(gl, whenReady, api) {
   });
 
   const layer = {
+    showConstruction(zones) {
+      constructionZones = zones || [];
+      whenReady(() => {
+        ensureLayers();
+        gl.getSource("route-construction").setData(constructionData(constructionZones));
+      });
+    },
     show(route) {
       routeCoords = route.coordinates || [];
       whenReady(() => {
@@ -670,8 +712,12 @@ function createGlRouteLayer(gl, whenReady, api) {
     },
     clear() {
       routeCoords = [];
+      constructionZones = [];
       whenReady(() => {
         if (gl.getSource("route-line")) gl.getSource("route-line").setData(emptyLine());
+        if (gl.getSource("route-construction")) {
+          gl.getSource("route-construction").setData({ type: "FeatureCollection", features: [] });
+        }
         if (gl.getSource("route-traveled")) gl.getSource("route-traveled").setData(emptyLine());
         if (gl.getSource("gps-accuracy")) gl.getSource("gps-accuracy").setData(emptyLine());
         clearEnds();
@@ -860,6 +906,15 @@ function createLeafletRouteLayer(map) {
   let routeCoords = [];
 
   return {
+    showConstruction(zones) {
+      for (const zone of zones || []) {
+        if (!zone.geometry || zone.geometry.length < 2) continue;
+        L.polyline(
+          zone.geometry.map((point) => [point.lat, point.lon]),
+          { color: "#f59e0b", weight: 6, opacity: 0.95, dashArray: "8 8" }
+        ).addTo(group);
+      }
+    },
     show(route) {
       group.clearLayers();
       driver = null;

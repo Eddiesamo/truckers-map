@@ -7,7 +7,7 @@
 // After you edit the app, change CACHE below. Phones drop the old
 // files and download the new ones on the next visit.
 
-const CACHE = "truckers-map-shell-v15";
+const CACHE = "truckers-map-shell-v16";
 
 const SHELL = [
   "./",
@@ -28,6 +28,7 @@ const SHELL = [
   "./js/truck-profile.js",
   "./js/speedlimit.js",
   "./js/restrictions.js",
+  "./js/traffic.js",
   "./js/nav-ui.js",
   "./js/app.js",
   "./vendor/leaflet/leaflet.css",
