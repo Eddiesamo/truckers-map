@@ -10,6 +10,7 @@ import {
   roadPaintFor,
   roadWidthAt,
   STYLE_LAYER_IDS,
+  satelliteStyle,
 } from "../www/js/map-style.js";
 
 function stubStyle() {
@@ -130,6 +131,14 @@ test("shields and motorway names stay on the light style", () => {
   const shield = style.layers.find((layer) => layer.id === "highway-shield-us-interstate");
   assert.equal(shield.layout["symbol-spacing"], 340);
   assert.deepEqual(STYLE_LAYER_IDS.shields[0], "highway-shield-us-interstate");
+});
+
+test("satellite style keeps sharp imagery and road labels on top", () => {
+  const style = satelliteStyle("https://example.test/img/{z}/{y}/{x}", "Imagery", "https://example.test/roads/{z}/{y}/{x}", "https://example.test/places/{z}/{y}/{x}");
+  assert.equal(style.sources.satellite.maxzoom, 19);
+  assert.ok(style.layers.some((layer) => layer.id === "satellite-roads"));
+  assert.ok(style.layers.some((layer) => layer.id === "satellite-places"));
+  assert.ok(style.layers.find((layer) => layer.id === "satellite").paint["raster-contrast"] > 0);
 });
 
 test("the active route stays a thin blue line that leaves the road visible", () => {

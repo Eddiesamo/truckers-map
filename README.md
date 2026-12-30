@@ -107,7 +107,7 @@ Other easy edits:
 
 ## What the buttons do
 
-- **Stops, Parking, Fuel, Scales, and Rest** are one-tap filters under the search bar. **Layers** still opens the full set, including repair shops and hazards. Inside Layers, **Map** and **Satellite** switch the background. Satellite uses Esri imagery. Your choices are remembered on this phone or computer.
+- **Stops, Parking, Fuel, Scales, and Rest** are one-tap filters under the search bar. **Layers** still opens the full set, including repair shops and hazards. Inside Layers, **Map** and **Satellite** switch the background. Satellite uses sharper Esri imagery with road and place names on top. Your choices are remembered on this phone or computer.
 - **Search** jumps to a city or address. It searches when you press the button, not on every letter, because the free geocoder asks apps to be gentle. A match can be shown on the map or sent straight to **Go**.
 - **The target button** uses the phone’s location and zooms in.
 - **A dot** opens a dark card with the name, brand, whatever else was tagged (diesel, showers, hours, truck spaces), **Navigate here**, and links for Google Maps and Apple Maps. A low bridge or restricted road opens a warning card with the tagged height or truck ban instead.
