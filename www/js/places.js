@@ -257,6 +257,34 @@ function hazardTitle(place) {
   return tags.name || tags.brand || tags.operator || "";
 }
 
+function placeTitle(place) {
+  const named = hazardTitle(place);
+  if (named) return named;
+  if (place.category === "truck_stop") return "Truck stop";
+  const category = categoryById(place.category);
+  return category ? category.label.replace(/s$/, "") : "Place";
+}
+
+export function stopAmenities(tags = {}) {
+  const showers = tags.shower === "yes" || tags.showers === "yes";
+  const parking = tags["capacity:hgv"] ? `${tags["capacity:hgv"]} truck spaces` : "";
+  return [
+    { label: parking || "Parking count not tagged", on: Boolean(parking) },
+    { label: showers ? "Showers" : "Showers not tagged", on: showers },
+    { label: tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" ? "Diesel" : "Diesel not tagged", on: tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" },
+  ];
+}
+
+export function nearestTruckStops(places, origin, limit = 5, maxMeters = 65000) {
+  if (!origin || !places?.length) return [];
+  return places
+    .filter((place) => place.category === "truck_stop")
+    .map((place) => ({ place, meters: metersBetween(origin, place) }))
+    .filter((hit) => hit.meters <= maxMeters)
+    .sort((a, b) => a.meters - b.meters)
+    .slice(0, limit);
+}
+
 function hazardWarning(place) {
   const tags = place.tags || {};
   if (place.category === "low_clearance" || isLowClearance(tags)) {
@@ -280,9 +308,7 @@ export function formatPlace(place) {
   const tags = place.tags || {};
   const hazard = category?.kind === "hazard";
   const fallback = category ? `Unnamed ${category.label.toLowerCase()}` : "Unnamed place";
-  const title = hazard
-    ? hazardTitle(place) || fallback
-    : tags.name || tags.brand || tags.operator || fallback;
+  const title = hazard ? hazardTitle(place) || fallback : placeTitle(place);
   const brandBits = [];
   if (tags.brand && tags.brand !== title) brandBits.push(tags.brand);
   if (tags.operator && tags.operator !== title && tags.operator !== tags.brand) {
@@ -301,6 +327,7 @@ export function formatPlace(place) {
     brandLine: brandBits.join(" · "),
     address: formatAddress(tags),
     facts,
+    amenities: place.category === "truck_stop" ? stopAmenities(tags) : [],
     warning,
     canNavigate: !hazard,
     badge: place.category === "low_clearance" ? clearanceBadge(tags) : "",
@@ -308,7 +335,9 @@ export function formatPlace(place) {
       ? ""
       : hazard
         ? "OpenStreetMap has the restriction tag, but no extra details."
-        : "No diesel, shower, parking-count, or hours tags on this place.",
+        : place.category === "truck_stop"
+          ? "Parking, showers, and diesel are not tagged for this stop yet."
+          : "No diesel, shower, parking-count, or hours tags on this place.",
     phone: tags.phone || tags["contact:phone"] || "",
     website: safeHttpUrl(tags.website || tags["contact:website"] || ""),
     osmUrl: osmType && osmId ? `https://www.openstreetmap.org/${osmType}/${osmId}` : "",

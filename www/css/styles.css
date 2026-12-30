@@ -434,6 +434,66 @@ body.nav-mode .layers-drawer {
   overflow: auto;
 }
 
+.amenities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amenities li {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #243140;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.amenities li.is-on {
+  background: #14532d;
+  color: #dcfce7;
+}
+
+.nearby-stops {
+  position: absolute;
+  z-index: 760;
+  left: 12px;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  width: min(280px, calc(100% - 24px));
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(12, 18, 24, 0.94);
+  color: #fff;
+}
+
+.nearby-stops p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nearby-stops button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #243140;
+  color: #fff;
+  text-align: left;
+}
+
+body.route-open .nearby-stops,
+body.nav-mode .nearby-stops {
+  display: none;
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;

@@ -10,7 +10,7 @@ import {
   placesFromPayload,
   queryMode,
 } from "../www/js/overpass.js";
-import { dedupePlaces, elementToHazards, elementToPlace, formatPlace, metersBetween, placesAlongRoute } from "../www/js/places.js";
+import { dedupePlaces, elementToHazards, elementToPlace, formatPlace, metersBetween, nearestTruckStops, placesAlongRoute } from "../www/js/places.js";
 import {
   formatClearance,
   isLowClearance,
@@ -203,9 +203,32 @@ test("the place card shows tagged facts and direction links", () => {
   assert.ok(card.facts.includes("Showers"));
   assert.ok(card.facts.includes("Open 24/7"));
   assert.ok(card.facts.includes("12 truck spaces"));
+  assert.ok(card.amenities.some((item) => item.label === "12 truck spaces" && item.on));
+  assert.ok(card.amenities.some((item) => item.label === "Showers" && item.on));
   assert.equal(card.website, "https://example.com/station");
   assert.equal(card.googleUrl, undefined);
   assert.equal(card.appleUrl, undefined);
+});
+
+test("an unnamed truck stop gets a clear card and nearby stops sort by distance", () => {
+  const unnamed = elementToPlace({
+    type: "node",
+    id: 77,
+    lat: 41.88,
+    lon: -87.63,
+    tags: { highway: "services", hgv: "yes" },
+  });
+  const card = formatPlace(unnamed);
+  assert.equal(card.title, "Truck stop");
+  assert.ok(card.amenities.some((item) => item.label === "Showers not tagged" && !item.on));
+  const near = nearestTruckStops(
+    [
+      { category: "truck_stop", lat: 41.95, lon: -87.7, tags: { name: "Far" } },
+      { category: "truck_stop", lat: 41.89, lon: -87.64, tags: { name: "Near" } },
+    ],
+    { lat: 41.88, lon: -87.63 }
+  );
+  assert.equal(near[0].place.tags.name, "Near");
 });
 
 test("a javascript: website tag is not turned into a link", () => {

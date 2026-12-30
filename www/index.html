@@ -163,6 +163,11 @@
       </div>
     </section>
 
+    <section id="nearby-stops" class="nearby-stops" hidden aria-label="Nearby truck stops">
+      <p>Nearby truck stops</p>
+      <div id="nearby-stop-list"></div>
+    </section>
+
     <div class="bottombar">
       <div class="layers-bar">
         <button type="button" id="layers-btn" aria-expanded="false" aria-controls="layers-drawer">Layers</button>
@@ -234,6 +239,7 @@
         <p id="details-brand" class="muted"></p>
         <p id="details-address"></p>
         <p id="details-warning" class="hazard-warning" hidden></p>
+        <ul id="details-amenities" class="amenities" hidden></ul>
         <ul id="details-facts" class="facts"></ul>
         <p id="details-empty" class="muted"></p>
         <div class="directions" id="details-directions">
