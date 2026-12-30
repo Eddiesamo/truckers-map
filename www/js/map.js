@@ -17,6 +17,7 @@ import {
   TILE_ATTRIBUTION,
   TILE_URL,
 } from "./config.js";
+import { brandFor } from "./brands.js";
 import { categoryById } from "./categories.js";
 import { clearanceBadge } from "./hazards.js";
 import {
@@ -430,7 +431,7 @@ function createGlMarkerLayer(gl, whenReady) {
           const existing = markers.get(place.id);
           if (existing) {
             existing.setLngLat([lon, lat]);
-            existing.getElement().querySelector(".pin")?.classList.toggle("is-selected", place.id === selectedId);
+            existing.getElement().querySelector(".pin, .brand-pin")?.classList.toggle("is-selected", place.id === selectedId);
             continue;
           }
           const el = pinElement(category, place, selectedId);
@@ -1098,15 +1099,22 @@ function pinSize(category) {
 
 function pinElement(category, place, selectedId) {
   const selected = place.id === selectedId ? " is-selected" : "";
-  const size = pinSize(category);
-  const inner = category.glyph.startsWith("<")
-    ? category.glyph
-    : `<span class="pin-letter">${category.glyph}</span>`;
+  const brand = category.id === "truck_stop" ? brandFor(place) : null;
   const el = document.createElement("div");
   el.className = "pin-wrap";
-  el.innerHTML = `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>`;
-  el.style.width = `${size}px`;
-  el.style.height = `${size}px`;
+  if (brand) {
+    el.innerHTML = `<span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span>`;
+    el.style.width = "54px";
+    el.style.height = "28px";
+  } else {
+    const size = pinSize(category);
+    const inner = category.glyph.startsWith("<")
+      ? category.glyph
+      : `<span class="pin-letter">${category.glyph}</span>`;
+    el.innerHTML = `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>`;
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+  }
   el.title = formatTitle(place);
   return el;
 }
@@ -1152,6 +1160,15 @@ function spreadOut(place, drawn) {
 
 function pinIcon(category, place, selectedId) {
   const selected = place.id === selectedId ? " is-selected" : "";
+  const brand = category.id === "truck_stop" ? brandFor(place) : null;
+  if (brand) {
+    return L.divIcon({
+      className: "pin-wrap",
+      html: `<span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span>`,
+      iconSize: [54, 28],
+      iconAnchor: [27, 14],
+    });
+  }
   const size = pinSize(category);
   const inner = category.glyph.startsWith("<")
     ? category.glyph

@@ -3,6 +3,7 @@
 // waiting on a live Overpass download. The live query still fills
 // in parking, scales, and rest areas for the current view.
 
+import { isMajorBrand } from "./brands.js";
 import { categoryFor } from "./categories.js";
 import { dedupePlaces } from "./places.js";
 
@@ -53,15 +54,18 @@ export async function loadUsTruckStops() {
 }
 
 function isMajorStop(place) {
+  if (isMajorBrand(place)) return true;
   const text = [place.tags.brand, place.tags.name, place.tags.operator].filter(Boolean).join(" ");
-  return /love|pilot|flying\s*j|\bta\b|petro|travelcenters|sapp bros|roady|ambest|one9|casey/i.test(text);
+  return /travelcenters|sapp bros|roady|ambest|one9|casey/i.test(text);
 }
 
 export function truckStopsInBounds(bounds, zoom, places = catalog) {
   const hits = [];
   for (const place of places) {
     if (!bounds.contains([place.lat, place.lon])) continue;
-    if (zoom < 8 && !isMajorStop(place)) continue;
+    // Zoomed out, Hammer-style: show the major chain logos, not every
+    // independent stop. Closer in, every saved truck stop can appear.
+    if (zoom < 7 && !isMajorStop(place)) continue;
     hits.push(place);
   }
   if (hits.length <= 450) return hits;

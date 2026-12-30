@@ -14,7 +14,7 @@ export const DEFAULT_VIEW = {
 // free Overpass server tends to time out. Saved truck stops can
 // still show farther out, because that list is already on the phone.
 export const MIN_ZOOM = 12;
-export const STOP_MIN_ZOOM = 6;
+export const STOP_MIN_ZOOM = 4;
 
 // Fuel stays limited to truck diesel. Ordinary car stations are not loaded.
 export const ALL_FUEL_ZOOM = 14;

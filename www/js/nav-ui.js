@@ -98,6 +98,9 @@ export function createNavUi(options) {
   const navEta = document.querySelector("#nav-eta");
   const navStreet = document.querySelector("#nav-street");
   const navThen = document.querySelector("#nav-then");
+  const navNext = document.querySelector("#nav-next");
+  const navNextIcon = document.querySelector("#nav-next-icon");
+  const navNextDistance = document.querySelector("#nav-next-distance");
   const navAlert = document.querySelector("#nav-alert");
   const navLimit = document.querySelector("#nav-limit");
   const navLimitValue = document.querySelector("#nav-limit-value");
@@ -868,8 +871,14 @@ export function createNavUi(options) {
       : progress.offRoute
         ? "Off route — recalculating if you stay off the line."
         : formatManeuver(showStep || {});
-    navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
-    navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
+    const showNext = Boolean(thenStep && !progress.arrived && thenStep.maneuverType !== "arrive");
+    navThen.hidden = true;
+    navThen.textContent = "";
+    if (navNext) navNext.hidden = !showNext;
+    if (showNext && navNextIcon && navNextDistance) {
+      navNextIcon.innerHTML = maneuverSvg(thenStep.icon || "straight");
+      navNextDistance.textContent = formatDistance(thenStep.distanceMeters || 0);
+    }
     navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
     const delay = currentDelaySeconds(progress, fix);
     navEta.textContent = delay >= 45
