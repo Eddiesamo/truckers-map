@@ -17,7 +17,7 @@ import {
 import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
-import { formatPlace, placesAlongRoute } from "./places.js";
+import { formatPlace, nearestTruckStops, placesAlongRoute } from "./places.js";
 import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
 
 const statusEl = document.querySelector("#status");
@@ -32,6 +32,8 @@ const layersDrawer = document.querySelector("#layers-drawer");
 const quickFilters = document.querySelector("#quick-filters");
 const routeStops = document.querySelector("#route-stops");
 const routeStopList = document.querySelector("#route-stop-list");
+const nearbyStops = document.querySelector("#nearby-stops");
+const nearbyStopList = document.querySelector("#nearby-stop-list");
 const basemapMapButton = document.querySelector("#basemap-map");
 const basemapSatelliteButton = document.querySelector("#basemap-satellite");
 
@@ -48,6 +50,7 @@ const state = {
   mode: "trucks",
   token: 0,
   controller: null,
+  driver: null,
 };
 
 const map = await createMap(document.querySelector("#map"), DEFAULT_VIEW);
@@ -95,7 +98,32 @@ function centerOnDriver() {
     maxZoom: 13,
     enableHighAccuracy: true,
     timeout: 12000,
+    onLocated(fix) {
+      state.driver = fix;
+      paintNearbyStops();
+    },
   });
+}
+
+function paintNearbyStops() {
+  if (!nearbyStops || !nearbyStopList) return;
+  if (!state.driver || nav.isNavigating()) {
+    nearbyStops.hidden = true;
+    return;
+  }
+  const hits = nearestTruckStops(truckStopCatalog(), state.driver, 4);
+  nearbyStopList.replaceChildren();
+  for (const hit of hits) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const name = hit.place.tags.name || hit.place.tags.brand || "Truck stop";
+    button.innerHTML = `<strong></strong><span></span>`;
+    button.querySelector("strong").textContent = name;
+    button.querySelector("span").textContent = formatDistance(hit.meters);
+    button.addEventListener("click", () => selectFeature(hit.place));
+    nearbyStopList.appendChild(button);
+  }
+  nearbyStops.hidden = hits.length === 0;
 }
 
 locateButton.addEventListener("click", () => {
@@ -134,6 +162,7 @@ function scheduleRefresh() {
 loadUsTruckStops()
   .then((stops) => {
     state.truckStops = stops;
+    paintNearbyStops();
     draw();
     updateStatus();
     paintRouteStops();
@@ -394,6 +423,7 @@ function visibleExits() {
 
 function selectFeature(place) {
   hideSearchResults();
+  nav.closePlanner?.();
   state.selectedId = place.id;
   draw();
   showDetails(
@@ -445,6 +475,7 @@ function updateStatus() {
   }
   const parts = [];
   for (const category of CATEGORIES) {
+    if (category.kind !== "place") continue;
     if (!state.layers[category.id] || !counts[category.id]) continue;
     parts.push(`${counts[category.id]} ${category.shortLabel.toLowerCase()}`);
   }

@@ -11,6 +11,7 @@ const brand = document.querySelector("#details-brand");
 const address = document.querySelector("#details-address");
 const warning = document.querySelector("#details-warning");
 const facts = document.querySelector("#details-facts");
+const amenities = document.querySelector("#details-amenities");
 const emptyNote = document.querySelector("#details-empty");
 const navigateButton = document.querySelector("#details-navigate");
 const directions = document.querySelector("#details-directions");
@@ -43,6 +44,15 @@ export function showDetails(place, closeHandler, navigateHandler) {
   address.hidden = !info.address;
   warning.textContent = info.warning;
   warning.hidden = !info.warning;
+
+  amenities.replaceChildren();
+  for (const amenity of info.amenities || []) {
+    const item = document.createElement("li");
+    item.textContent = amenity.label;
+    item.classList.toggle("is-on", Boolean(amenity.on));
+    amenities.appendChild(item);
+  }
+  amenities.hidden = !info.amenities?.length;
 
   facts.replaceChildren();
   for (const fact of info.facts) {

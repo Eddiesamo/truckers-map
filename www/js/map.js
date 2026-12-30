@@ -307,7 +307,7 @@ async function createMapLibreMap(element, view) {
         });
       });
     },
-    locate({ setView = false, maxZoom = 14 } = {}) {
+    locate({ setView = false, maxZoom = 14, onLocated } = {}) {
       if (!navigator.geolocation) {
         emit("locationerror");
         return;
@@ -317,6 +317,10 @@ async function createMapLibreMap(element, view) {
           if (setView) {
             api.flyTo([position.coords.latitude, position.coords.longitude], maxZoom);
           }
+          onLocated?.({
+            lat: position.coords.latitude,
+            lon: position.coords.longitude,
+          });
         },
         () => emit("locationerror"),
         { enableHighAccuracy: true, timeout: 12000 }
@@ -873,8 +877,19 @@ function createLeafletMap(element, view) {
         maxZoom: 14,
       });
     },
-    locate(options) {
-      map.locate(options);
+    locate({ setView = false, maxZoom = 14, onLocated } = {}) {
+      if (!navigator.geolocation) {
+        map.fire("locationerror");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (setView) map.setView([position.coords.latitude, position.coords.longitude], maxZoom);
+          onLocated?.({ lat: position.coords.latitude, lon: position.coords.longitude });
+        },
+        () => map.fire("locationerror"),
+        { enableHighAccuracy: true, timeout: 12000 }
+      );
     },
     createMarkerLayer() {
       const group = L.layerGroup().addTo(map);
