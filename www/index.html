@@ -32,7 +32,7 @@
 
       <form id="search-form" role="search">
         <label class="sr-only" for="search-input">Search for a city or address</label>
-        <input id="search-input" type="search" placeholder="Where to?" enterkeyhint="search" autocomplete="off" autocapitalize="words">
+        <input id="search-input" type="search" placeholder="Where to?" enterkeyhint="search" autocomplete="off" autocapitalize="words" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
         <button type="submit" id="search-submit" aria-label="Search">Search</button>
         <button type="button" id="directions-btn" aria-expanded="false" aria-controls="route-panel">Directions</button>
         <button type="button" id="truck-btn" aria-expanded="false" aria-controls="truck-panel">Truck</button>
@@ -44,7 +44,7 @@
         </button>
       </form>
 
-      <ul id="search-results" hidden></ul>
+      <ul id="search-results" role="listbox" hidden></ul>
       <div class="quick-filters" id="quick-filters" role="group" aria-label="Quick truck filters">
         <button type="button" data-quick="truck_stop">Stops</button>
         <button type="button" data-quick="parking">Parking</button>
@@ -129,7 +129,8 @@
         <div id="route-stop-fields" class="route-stop-fields"></div>
         <label>
           Destination
-          <input id="route-dest" type="text" placeholder="City, address, or a stop" autocomplete="off">
+          <input id="route-dest" type="text" placeholder="City, address, or a stop" autocomplete="off" aria-autocomplete="list" aria-controls="route-suggest">
+          <ul id="route-suggest" class="route-suggest" role="listbox" hidden></ul>
         </label>
         <button type="button" id="route-add-stop">Add stop</button>
       </div>
@@ -182,8 +183,18 @@
         <button type="button" id="basemap-map" role="tab" aria-selected="true">Map</button>
         <button type="button" id="basemap-satellite" role="tab" aria-selected="false">Satellite</button>
       </div>
+      <div class="basemap-tabs theme-tabs" role="tablist" aria-label="Day or night">
+        <button type="button" id="theme-auto" role="tab" aria-selected="true">Auto</button>
+        <button type="button" id="theme-day" role="tab" aria-selected="false">Day</button>
+        <button type="button" id="theme-night" role="tab" aria-selected="false">Night</button>
+      </div>
       <div class="layers" id="layer-toggles" role="group" aria-label="Truck layers"></div>
     </div>
+
+    <section id="nav-stops" class="nav-stops" hidden aria-label="Truck stops along this route">
+      <p>Next truck stops</p>
+      <div id="nav-stop-list"></div>
+    </section>
 
     <div id="nav-bar" class="nav-bar" hidden>
       <button type="button" id="nav-recenter" class="nav-dock-btn" aria-pressed="true">

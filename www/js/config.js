@@ -57,6 +57,10 @@ export const OVERPASS_ENDPOINTS = [
 
 export const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 
+// Search-as-you-type for addresses. Photon is built for this;
+// Nominatim's public server asks apps not to autocomplete.
+export const PHOTON_URL = "https://photon.komoot.io/api/";
+
 // Driving directions. This public OSRM server is free and needs no
 // API key. It returns a STANDARD CAR route: it does not know about
 // low bridges, weight limits, hazmat, or designated truck routes.

@@ -28,7 +28,7 @@ import {
   streetLabel,
   voicePrompt,
 } from "./nav.js";
-import { pickBestPlace } from "./geocode.js";
+import { pickBestPlace, rankSuggestions, refineSuggestions, suggestPlaces } from "./geocode.js";
 import { fetchRoute } from "./routing.js";
 import { checkRouteRestrictions } from "./restrictions.js";
 import { lookupSpeedLimit } from "./speedlimit.js";
@@ -70,12 +70,14 @@ export function createNavUi(options) {
     hideDetails,
     setStatus,
     onRouteChange,
+    onNavFix,
   } = options;
 
   const directionsButton = document.querySelector("#directions-btn");
   const panel = document.querySelector("#route-panel");
   const startInput = document.querySelector("#route-start");
   const destInput = document.querySelector("#route-dest");
+  const destSuggest = document.querySelector("#route-suggest");
   const recentsBox = document.querySelector("#route-recents");
   const recentsList = document.querySelector("#route-recent-list");
   const planButton = document.querySelector("#route-plan");
@@ -209,6 +211,7 @@ export function createNavUi(options) {
         startTrip();
       }
     });
+    if (input === destInput) wireDestinationSuggest(input);
   }
   clearButton.addEventListener("click", () => {
     clearRoute();
@@ -658,6 +661,7 @@ export function createNavUi(options) {
     document.body.classList.add("nav-mode");
     banner.hidden = false;
     navBar.hidden = false;
+    onRouteChange?.(state.route);
     topbar.hidden = true;
     closeNavSheets();
     bottombar.hidden = true;
@@ -727,9 +731,15 @@ export function createNavUi(options) {
     }
   }
 
+  let lastNavPaint = 0;
+
   function onFix(fix) {
     if (!state.navigating || !state.route) return;
     state.lastFix = fix;
+    if (onNavFix && Date.now() - lastNavPaint > 1500) {
+      lastNavPaint = Date.now();
+      onNavFix();
+    }
     const progress = progressAlongRoute(fix, state.route, { offRouteMeters: OFF_ROUTE_METERS });
     // Prefer GPS heading, then movement, then the route bearing.
     // nextTravelHeading freezes the cab when the truck is stopped.
@@ -1048,11 +1058,8 @@ export function createNavUi(options) {
       });
     }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
-    if (keepRoute && state.route) {
-      panel.hidden = false;
-      document.body.classList.add("route-open");
-      routeLayer.fit();
-    }
+    if (keepRoute && state.route) routeLayer.fit();
+    closePlanner();
   }
 
   function isNavigating() {
@@ -1061,6 +1068,76 @@ export function createNavUi(options) {
 
   function plannerIsOpen() {
     return !panel.hidden;
+  }
+
+  let destSuggestTimer = 0;
+  let destSuggestToken = 0;
+  let destSuggestions = [];
+
+  function wireDestinationSuggest(input) {
+    input.addEventListener("input", () => {
+      const query = input.value.trim();
+      if (query.length < 2) {
+        hideDestSuggest();
+        return;
+      }
+      const preview = refineSuggestions(destSuggestions, query);
+      if (preview.length) paintDestSuggest(preview, query);
+      clearTimeout(destSuggestTimer);
+      destSuggestTimer = setTimeout(() => refreshDestSuggest(query), 220);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideDestSuggest();
+    });
+  }
+
+  async function refreshDestSuggest(query) {
+    const token = ++destSuggestToken;
+    try {
+      const bounds = map.getBounds?.();
+      const remote = await suggestPlaces(query, {
+        bbox: boundsToBbox(map.getBounds()),
+        lat: bounds ? (bounds.getSouth() + bounds.getNorth()) / 2 : undefined,
+        lon: bounds ? (bounds.getWest() + bounds.getEast()) / 2 : undefined,
+      });
+      if (token !== destSuggestToken || destInput.value.trim() !== query) return;
+      destSuggestions = rankSuggestions(query, remote);
+      paintDestSuggest(destSuggestions, query);
+    } catch {
+      // Keep whatever local preview is already on screen.
+    }
+  }
+
+  function paintDestSuggest(results, query) {
+    if (!destSuggest) return;
+    destSuggest.replaceChildren();
+    destSuggestions = results;
+    for (const result of results.slice(0, 6)) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.innerHTML = `<strong></strong><span></span>`;
+      button.querySelector("strong").textContent = result.title || result.label;
+      button.querySelector("span").textContent = result.subtitle || result.label;
+      button.addEventListener("click", () => {
+        const label = [result.title, result.subtitle].filter(Boolean).join(", ") || result.label;
+        destInput.value = label;
+        state.end = { lat: result.lat, lon: result.lon, label };
+        hideDestSuggest();
+      });
+      item.appendChild(button);
+      destSuggest.appendChild(item);
+    }
+    destSuggest.hidden = results.length === 0;
+    destInput.setAttribute("aria-expanded", String(results.length > 0));
+    void query;
+  }
+
+  function hideDestSuggest() {
+    if (!destSuggest) return;
+    destSuggest.hidden = true;
+    destSuggest.replaceChildren();
+    destInput.setAttribute("aria-expanded", "false");
   }
 
   function currentRoute() {
@@ -1108,6 +1185,9 @@ export function createNavUi(options) {
     openPlanner,
     currentRoute,
     rememberLocation,
+    driverFix() {
+      return state.lastFix || state.knownLocation || null;
+    },
   };
 }
 

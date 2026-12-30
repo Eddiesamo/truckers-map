@@ -182,11 +182,72 @@ button { cursor: pointer; }
   font-size: 16px;
 }
 
+.search-pick {
+  display: grid;
+  gap: 2px;
+  min-height: 56px !important;
+}
+
+.search-pick strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.search-pick span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.search-pick mark {
+  background: transparent;
+  color: var(--amber);
+  font-weight: 800;
+}
+
+.search-pick.is-active,
+.search-pick:hover,
+.search-pick:focus-visible {
+  background: #243140;
+}
+
 .search-hit {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px;
   align-items: center;
+}
+
+.theme-tabs {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.route-suggest {
+  margin: 6px 0 0;
+  padding: 6px;
+  list-style: none;
+  background: #10161c;
+  border-radius: 12px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.route-suggest button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  text-align: left;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--text);
+}
+
+.route-suggest span {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .search-go {
@@ -493,6 +554,33 @@ body.nav-mode .layers-drawer {
 body.route-open .nearby-stops,
 body.nav-mode .nearby-stops {
   display: none;
+}
+
+.nav-stops {
+  position: absolute;
+  z-index: 880;
+  left: 12px;
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  width: min(280px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(12, 18, 24, 0.94);
+  color: #fff;
+}
+
+.nav-stops p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nav-stops > p {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+body.night-map #map {
+  background: #1b2430;
 }
 
 .facts {
