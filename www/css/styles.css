@@ -111,13 +111,13 @@ button { cursor: pointer; }
 #search-form {
   display: flex;
   gap: 8px;
-  flex: 1 1 240px;
+  flex: 1 1 420px;
   min-width: 0;
 }
 
 #search-input {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 220px;
+  min-width: 180px;
   min-height: var(--tap);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -209,6 +209,13 @@ button { cursor: pointer; }
 .search-pick:hover,
 .search-pick:focus-visible {
   background: #243140;
+}
+
+.search-heading {
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .search-hit {
@@ -427,7 +434,7 @@ body.nav-mode .layers-drawer {
 
 .details {
   position: absolute;
-  z-index: 850;
+  z-index: 880;
   left: 12px;
   right: 12px;
   bottom: calc(92px + env(safe-area-inset-bottom));
@@ -1284,8 +1291,7 @@ body.nav-mode .truck-panel {
 }
 
 #truck-btn {
-  background: #243140;
-  color: #fff;
+  display: none;
 }
 
 #truck-chip {
@@ -1495,8 +1501,11 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
     top: calc(300px + env(safe-area-inset-top));
   }
   .details {
-    bottom: calc(108px + env(safe-area-inset-bottom));
+    top: calc(228px + env(safe-area-inset-top));
+    bottom: calc(78px + env(safe-area-inset-bottom));
   }
+  .details-card { max-height: 100%; }
+  .details .source { display: none; }
   .route-panel {
     top: auto;
     bottom: calc(78px + env(safe-area-inset-bottom));
@@ -1506,8 +1515,9 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
     bottom: calc(156px + env(safe-area-inset-bottom));
   }
   #directions-btn { padding: 0 10px; }
+  .brand { display: none; }
   #search-form { flex-wrap: wrap; }
-  #search-input { flex: 1 1 100%; }
+  #search-input { flex: 1 1 100%; min-width: 0; }
   #search-submit { display: none; }
   #truck-chip { flex: 1 1 auto; }
   body.route-open .leaflet-top.leaflet-right,
@@ -1540,7 +1550,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
 @media (min-width: 900px) {
   .topbar {
     right: auto;
-    width: min(860px, calc(100% - 90px));
+    width: min(1120px, calc(100% - 90px));
   }
   .route-panel {
     right: auto;

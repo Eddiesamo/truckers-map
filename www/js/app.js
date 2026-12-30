@@ -843,6 +843,10 @@ function showSavedPlaces() {
     return;
   }
   showSearchResults(rows.slice(0, 6), "");
+  const heading = document.createElement("li");
+  heading.className = "search-heading";
+  heading.textContent = "Saved and recent";
+  searchResults.prepend(heading);
 }
 
 function onSearchInput() {
@@ -966,6 +970,7 @@ function showSearchResults(results, query = searchInput.value) {
   }
   searchResults.hidden = results.length === 0;
   searchInput.setAttribute("aria-expanded", String(results.length > 0));
+  if (results.length && nearbyStops) nearbyStops.hidden = true;
 }
 
 function shortPlaceLabel(result) {
@@ -1002,6 +1007,7 @@ function hideSearchResults() {
   searchResults.replaceChildren();
   searchInput.setAttribute("aria-expanded", "false");
   activeSuggestion = -1;
+  paintNearbyStops();
 }
 
 function goTo(result) {
