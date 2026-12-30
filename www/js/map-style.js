@@ -9,15 +9,15 @@
 // shields, US highway shields, and street-name layers.
 
 export const MAP_THEME = {
-  land: "#f7f6f2",
-  landAlt: "#eeece6",
-  park: "#d4ebc8",
-  wood: "#c9e4bc",
-  water: "#9fd0ef",
-  waterway: "#86c0e6",
-  building: "#e7e4dc",
-  building3d: "#ddd9d0",
-  boundary: "#c9c4ba",
+  land: "#f3f0e8",
+  landAlt: "#e9e4d8",
+  park: "#d7ebc4",
+  wood: "#c5e0b4",
+  water: "#a9d4f2",
+  waterway: "#8ec4ea",
+  building: "#ebe6dc",
+  building3d: "#e2dcd0",
+  boundary: "#d0c8ba",
   label: "#3a4038",
   labelMuted: "#667066",
   halo: "#ffffff",
@@ -26,42 +26,42 @@ export const MAP_THEME = {
   trunk: "#8d74cc",
   trunkCasing: "#6d58a8",
   primary: "#ffffff",
-  primaryCasing: "#b7c1cb",
-  secondary: "#f7f9fb",
-  secondaryCasing: "#c5ced6",
+  primaryCasing: "#c3ccd4",
+  secondary: "#ffffff",
+  secondaryCasing: "#cdd5dc",
   minor: "#ffffff",
-  minorCasing: "#cdd5dc",
-  service: "#eef2f5",
+  minorCasing: "#d5dce2",
+  service: "#f7f8f6",
   path: "#c5ced6",
   rail: "#c0c8d0",
 };
 
 export const NIGHT_THEME = {
-  land: "#1b2430",
-  landAlt: "#243140",
-  park: "#1e3a32",
-  wood: "#1a332c",
-  water: "#16344a",
-  waterway: "#1d4660",
-  building: "#2a3542",
-  building3d: "#334152",
-  boundary: "#4b5b6b",
-  label: "#e6edf4",
-  labelMuted: "#b7c3d0",
-  halo: "#12181f",
-  motorway: "#b7a4ef",
+  land: "#3a4654",
+  landAlt: "#445160",
+  park: "#3d5a4c",
+  wood: "#355246",
+  water: "#2a4d66",
+  waterway: "#35607a",
+  building: "#4a5866",
+  building3d: "#556474",
+  boundary: "#6d7d8c",
+  label: "#f4f7fa",
+  labelMuted: "#d5dee6",
+  halo: "#24303a",
+  motorway: "#c4b4f5",
   motorwayCasing: "#8d78d4",
-  trunk: "#c0b0f0",
+  trunk: "#cbbdf6",
   trunkCasing: "#9484d4",
-  primary: "#c5d0da",
-  primaryCasing: "#5d6c7a",
-  secondary: "#8fa0ae",
-  secondaryCasing: "#4e5c6a",
-  minor: "#6d7c8a",
-  minorCasing: "#3d4b58",
-  service: "#5c6b78",
-  path: "#6d7c8a",
-  rail: "#6a7886",
+  primary: "#e4ebf1",
+  primaryCasing: "#6d7c8a",
+  secondary: "#c5d0da",
+  secondaryCasing: "#5c6b78",
+  minor: "#aebbc6",
+  minorCasing: "#52606c",
+  service: "#8b99a6",
+  path: "#8b99a6",
+  rail: "#7d8b98",
 };
 
 let activeTheme = MAP_THEME;
@@ -296,7 +296,14 @@ function addMotorwayNames(style) {
 function recolorLand(layer) {
   const id = layer.id;
   if (id === "background") setPaint(layer, "background-color", activeTheme.land);
-  if (id === "natural_earth") setPaint(layer, "raster-opacity", 0.04);
+  if (id === "natural_earth") {
+    // Soft shaded relief, strongest when the map is zoomed out.
+    // Close driving zooms fade it so the road stays the brightest thing.
+    setPaint(layer, "raster-opacity", ["interpolate", ["linear"], ["zoom"], 4, 0.42, 8, 0.28, 12, 0.12, 15, 0]);
+    setPaint(layer, "raster-saturation", -0.35);
+    setPaint(layer, "raster-contrast", 0.08);
+    setPaint(layer, "raster-brightness-min", activeTheme === NIGHT_THEME ? 0.15 : 0.35);
+  }
   if (id === "park" || id === "landuse_pitch" || id === "landuse_track") {
     setPaint(layer, "fill-color", activeTheme.park);
     setPaint(layer, "fill-opacity", 0.9);
@@ -325,11 +332,15 @@ function recolorLand(layer) {
   }
   if (id === "building") {
     setPaint(layer, "fill-color", activeTheme.building);
-    setPaint(layer, "fill-outline-color", "#d5dbe1");
+    setPaint(layer, "fill-outline-color", activeTheme.building);
+    setPaint(layer, "fill-opacity", 0.55);
   }
-  if (id === "building-3d") {
-    setPaint(layer, "fill-extrusion-color", activeTheme.building3d);
-    setPaint(layer, "fill-extrusion-opacity", 0.32);
+  if (id === "building-3d" || layer.type === "fill-extrusion") {
+    // Translucent extrusions look like ghost towers sitting on the
+    // road. Keep flat building footprints, and hide the 3D blocks.
+    layer.layout = layer.layout || {};
+    layer.layout.visibility = "none";
+    setPaint(layer, "fill-extrusion-opacity", 0);
   }
   if (id.startsWith("boundary")) setPaint(layer, "line-color", activeTheme.boundary);
 }
@@ -358,7 +369,23 @@ function recolorRoads(layer) {
     );
     return;
   }
-  if (id.includes("secondary") || id.includes("link")) {
+  if (id.includes("link") || id.includes("ramp")) {
+    // Ramps stay the highway color so a junction reads as one road,
+    // not a thin side street peeling off the interstate.
+    paintRoad(
+      layer,
+      activeTheme.motorway,
+      activeTheme.motorwayCasing,
+      id.includes("casing") ? "motorwayCasing" : "motorway"
+    );
+    if (layer.paint?.["line-width"]) setPaint(layer, "line-width", scaleWidth(layer.paint["line-width"], 0.72));
+    return;
+  }
+  if (id.startsWith("bridge_") && id.includes("casing")) {
+    setPaint(layer, "line-color", activeTheme.motorwayCasing);
+    setPaint(layer, "line-opacity", 0.95);
+  }
+  if (id.includes("secondary")) {
     paintRoad(
       layer,
       activeTheme.secondary,
@@ -379,7 +406,10 @@ function recolorRoads(layer) {
     setPaint(layer, "line-color", activeTheme.path);
     return;
   }
-  if (id.includes("rail")) setPaint(layer, "line-color", activeTheme.rail);
+  if (id.includes("rail")) {
+    setPaint(layer, "line-color", activeTheme.rail);
+    if (id.includes("hatching")) setPaint(layer, "line-opacity", 0.35);
+  }
 }
 
 function recolorLabels(layer) {
@@ -432,7 +462,13 @@ export function applyCommercialGpsStyle(style, { night = false } = {}) {
 
   // Shop POIs and house numbers fight the truck markers. Keep road
   // names, shields, and city labels so the map stays simple.
-  style.layers = style.layers.filter((layer) => !/^poi_r/.test(layer.id) && layer.id !== "housenumber");
+  style.layers = style.layers.filter((layer) => {
+    if (/^poi_r/.test(layer.id) || layer.id === "housenumber") return false;
+    // This pattern is a diagonal hatch on every road-area polygon.
+    // It reads as noise on the pavement, especially in the 3D cab view.
+    if (layer.id === "road_area_pattern" || layer.id.includes("hatching")) return false;
+    return true;
+  });
 
   for (const layer of style.layers) {
     recolorLand(layer);

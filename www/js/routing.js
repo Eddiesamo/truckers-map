@@ -287,11 +287,12 @@ async function fetchValhalla(start, end, options) {
 
 export async function fetchRoute(start, end, options = {}) {
   if (!start || !end) throw new Error("Need a start and a destination.");
+  const timed = options.signal ? options : { ...options, signal: AbortSignal.timeout(8000) };
   try {
-    return await fetchValhalla(start, end, options);
+    return await fetchValhalla(start, end, timed);
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    const fallback = await fetchOsrm(start, end, options);
+    const fallback = await fetchOsrm(start, end, timed);
     fallback.disclaimer = ROUTE_DISCLAIMER;
     fallback.fallbackFrom = "valhalla";
     return fallback;
