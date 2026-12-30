@@ -33,7 +33,23 @@ import { accuracyRing, splitRouteAtProgress } from "./nav.js";
 
 export async function createMap(element, view) {
   if (canUseMapLibre()) return createMapLibreMap(element, view);
+  await loadLeaflet();
   return createLeafletMap(element, view);
+}
+
+function loadLeaflet() {
+  if (typeof L !== "undefined") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "./vendor/leaflet/leaflet.css";
+    document.head.appendChild(css);
+    const script = document.createElement("script");
+    script.src = "./vendor/leaflet/leaflet.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Leaflet failed to load."));
+    document.head.appendChild(script);
+  });
 }
 
 export function canUseMapLibre() {
@@ -95,6 +111,10 @@ function wrapBounds(south, west, north, east) {
 }
 
 async function loadCommercialStyle(night = false) {
+  // Live Server and a phone on a weak signal should not wait on the
+  // style download before the roads can draw. The saved copy is local.
+  const local = await fetch("./data/liberty.json");
+  if (local.ok) return applyCommercialGpsStyle(await local.json(), { night });
   const response = await fetch(MAPLIBRE_STYLE_URL);
   if (!response.ok) throw new Error("Map style download failed.");
   const style = await response.json();

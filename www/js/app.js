@@ -263,7 +263,8 @@ loadUsTruckStops()
   .catch(() => {
     state.truckStops = [];
   });
-scheduleRefresh();
+// Let the local map and truck stops paint before the slower place server.
+setTimeout(scheduleRefresh, 900);
 registerServiceWorker();
 
 function loadLayers() {
@@ -1069,6 +1070,14 @@ function goTo(result) {
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  if (local) {
+    // Live Server should always show the files just saved, not an old cache.
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const registration of registrations) registration.unregister();
+    });
+    return;
+  }
   navigator.serviceWorker.register("./sw.js").catch((error) => {
     console.warn("Service worker was not installed.", error);
   });
