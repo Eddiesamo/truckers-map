@@ -144,6 +144,7 @@ export function createNavUi(options) {
     lastRerouteAt: 0,
     spoken: new Set(),
     lastFix: null,
+    knownLocation: null,
     lastSpeedFix: null,
     headingFix: null,
     travelHeading: null,
@@ -396,20 +397,46 @@ export function createNavUi(options) {
 
   async function useCurrentLocationAsStart({ quiet } = {}) {
     startInput.value = "Current location";
+    const known = knownLocation();
+    if (known && quiet) {
+      state.start = known;
+      return state.start;
+    }
     if (!navigator.geolocation) {
-      if (!quiet) setRouteError("Turn on location to start.");
+      if (known) {
+        state.start = known;
+        return state.start;
+      }
+      if (!quiet) setRouteError("Allow location for this site, then tap Start again.");
       return null;
     }
     if (!quiet) setStatus("Finding your location…");
     try {
       const fix = await readPosition();
       state.start = { lat: fix.lat, lon: fix.lon, label: "Current location" };
+      state.knownLocation = state.start;
       if (!quiet) setStatus("Start set to your location.");
       return state.start;
     } catch {
-      if (!quiet) setRouteError("Turn on location to start.");
+      if (known) {
+        state.start = known;
+        if (!quiet) setStatus("Using the last location fix.");
+        return state.start;
+      }
+      if (!quiet) setRouteError("Allow location for this site, then tap the location button and Start again.");
       return null;
     }
+  }
+
+  function knownLocation() {
+    const fix = state.knownLocation || state.lastFix;
+    if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return null;
+    return { lat: fix.lat, lon: fix.lon, label: "Current location" };
+  }
+
+  function rememberLocation(fix) {
+    if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return;
+    state.knownLocation = { lat: fix.lat, lon: fix.lon, label: "Current location" };
   }
 
   function readPosition() {
@@ -423,7 +450,7 @@ export function createNavUi(options) {
           });
         },
         reject,
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
       );
     });
   }
@@ -480,7 +507,7 @@ export function createNavUi(options) {
       const start = await useCurrentLocationAsStart();
       const stops = await readStops();
       const end = await resolveEndpoint(destInput.value, state.end);
-      if (!start) throw new Error("Turn on location to start.");
+      if (!start) throw new Error("Allow location for this site, then tap Start again.");
       if (!end) throw new Error("Set a destination: a city, an address, or a stop.");
       state.start = start;
       state.end = end;
@@ -1080,6 +1107,7 @@ export function createNavUi(options) {
     closePlanner,
     openPlanner,
     currentRoute,
+    rememberLocation,
   };
 }
 
