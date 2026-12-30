@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { areaDieselPrice, parseDieselPayload, regionForState } from "../www/js/diesel.js";
-import { dieselLabel, parkingLabel, scaleStatus } from "../www/js/reports.js";
+import { dieselLabel, formatReportAge, parkingLabel, scaleStatus } from "../www/js/reports.js";
 import { showerLabel, stopAmenities } from "../www/js/places.js";
 import { passByUpdate, SCALE_ENTER_METERS, SCALE_LEAVE_METERS } from "../www/js/scales.js";
 
@@ -30,12 +30,20 @@ test("diesel payload keeps the regional weekly prices", () => {
 
 test("a weigh station stays open unless a driver reports it closed", () => {
   assert.equal(scaleStatus("scale/1", {}).status, "open");
-  const closed = scaleStatus("scale/1", { "scale/1": { scale: "closed", updatedAt: Date.now() } });
+  assert.equal(scaleStatus("scale/1", {}).summary, "No driver report yet · assumed open");
+  const now = Date.now();
+  const closed = scaleStatus("scale/1", {
+    "scale/1": { scale: "closed", scaleUpdatedAt: now - 8 * 60 * 1000, scaleHistory: [{ status: "closed", at: now - 8 * 60 * 1000 }] },
+  }, now);
   assert.equal(closed.status, "closed");
-  const expired = scaleStatus("scale/1", {
-    "scale/1": { scale: "closed", updatedAt: Date.now() - 13 * 60 * 60 * 1000 },
-  });
-  assert.equal(expired.status, "open");
+  assert.equal(closed.summary, "Last reported closed · 8 min ago");
+  const old = scaleStatus("scale/1", {
+    "scale/1": { scale: "closed", scaleUpdatedAt: now - 13 * 60 * 60 * 1000, scaleHistory: [{ status: "closed", at: now - 13 * 60 * 60 * 1000 }] },
+  }, now);
+  assert.equal(old.status, "closed");
+  assert.equal(old.stale, true);
+  assert.match(old.summary, /report is old/);
+  assert.equal(formatReportAge(now - 2 * 60 * 60 * 1000, now), "2 hr ago");
 });
 
 test("driving past a scale without tapping Closed records open", () => {

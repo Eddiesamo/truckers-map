@@ -27,7 +27,7 @@ import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode 
 import { areaDieselPrice, loadDieselPrices } from "./diesel.js";
 import { isFavorite, loadFavorites, toggleFavorite } from "./favorites.js";
 import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute, showerLabel } from "./places.js";
-import { dieselLabel, parkingLabel, saveReport, scaleStatus } from "./reports.js";
+import { dieselLabel, formatReportAge, parkingLabel, saveReport, saveScaleReport, scaleStatus } from "./reports.js";
 import { nearbyScales, passByUpdate } from "./scales.js";
 import { formatProfileSummary, loadTruckProfile } from "./truck-profile.js";
 import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
@@ -592,6 +592,8 @@ function selectFeature(place) {
       parkingSpaces: live.report?.parkingSpaces || "",
       showers: live.report?.showers || "",
       scaleStatus: live.scaleStatus,
+      scaleReport: live.scaleReport,
+      formatReportAge,
       onSave(selected) {
         toggleFavorite({
           id: selected.id,
@@ -628,11 +630,12 @@ function withLiveInfo(place) {
   const parking = parkingLabel({ ...merged, category: place.category });
   const diesel = dieselLabel(merged, areaDieselPrice(merged));
   const showers = report?.showers === "yes" ? "Showers" : report?.showers === "no" ? "No showers" : showerLabel(merged.tags);
-  const scale = place.category === "weigh_station" ? scaleStatus(place.id).status : "";
+  const scaleReport = place.category === "weigh_station" ? scaleStatus(place.id) : null;
   return {
     ...merged,
     report,
-    scaleStatus: scale,
+    scaleStatus: scaleReport?.status || "",
+    scaleReport,
     tags: {
       ...merged.tags,
       parking_label: parking,
@@ -704,11 +707,13 @@ function checkScales(fix) {
 function showScaleAlert(place) {
   if (!scaleAlert) return;
   activeScale = place;
-  const status = scaleStatus(place.id).status;
+  const report = scaleStatus(place.id);
   scaleAlert.hidden = false;
-  scaleAlert.classList.toggle("is-closed", status === "closed");
+  scaleAlert.classList.toggle("is-closed", report.status === "closed");
   scaleAlertTitle.textContent = formatPlace(place).title || "Weigh station";
-  scaleAlertStatus.textContent = status === "closed" ? "CLOSED" : "OPEN";
+  scaleAlertStatus.textContent = report.status === "closed" ? "CLOSED" : "OPEN";
+  const when = document.querySelector("#scale-alert-when");
+  if (when) when.textContent = report.summary;
 }
 
 function hideScaleAlert() {
@@ -717,10 +722,11 @@ function hideScaleAlert() {
 }
 
 function markScale(place, status) {
-  saveReport(place.id, { scale: status });
+  saveScaleReport(place.id, status);
   const record = scalePass.get(place.id);
   if (record && status === "closed") record.closedTapped = true;
   if (activeScale?.id === place.id) showScaleAlert(place);
+  draw();
 }
 
 scaleOpenButton?.addEventListener("click", () => {
@@ -736,8 +742,14 @@ loadDieselPrices()
   })
   .catch(() => {});
 
+function withScalePin(place) {
+  if (place.category !== "weigh_station") return place;
+  const report = scaleStatus(place.id);
+  return { ...place, scaleStatus: report.status, scaleReported: report.source === "driver" };
+}
+
 function draw() {
-  renderMarkers(markers, visiblePlaces(), state.selectedId, selectFeature);
+  renderMarkers(markers, visiblePlaces().map(withScalePin), state.selectedId, selectFeature);
   renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature);
 }
 

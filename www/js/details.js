@@ -22,6 +22,8 @@ const closeButton = document.querySelector("#details-close");
 const reportForm = document.querySelector("#details-report");
 const scaleBox = document.querySelector("#details-scale");
 const scaleStatusEl = document.querySelector("#details-scale-status");
+const scaleWhenEl = document.querySelector("#details-scale-when");
+const scaleHistoryEl = document.querySelector("#details-scale-history");
 const dieselInput = document.querySelector("#report-diesel");
 const parkingInput = document.querySelector("#report-parking");
 const showerInput = document.querySelector("#report-showers");
@@ -79,9 +81,22 @@ export function showDetails(place, closeHandler, navigateHandler, options = {}) 
   }
   if (scaleBox) {
     const scale = place.category === "weigh_station";
+    const report = options.scaleReport || {};
     scaleBox.hidden = !scale;
-    scaleBox.classList.toggle("is-closed", options.scaleStatus === "closed");
-    if (scaleStatusEl) scaleStatusEl.textContent = options.scaleStatus === "closed" ? "CLOSED" : "OPEN";
+    scaleBox.classList.toggle("is-closed", report.status === "closed");
+    scaleBox.classList.toggle("is-stale", Boolean(report.stale));
+    if (scaleStatusEl) scaleStatusEl.textContent = report.status === "closed" ? "CLOSED" : "OPEN";
+    if (scaleWhenEl) scaleWhenEl.textContent = report.summary || "No driver report yet · assumed open";
+    if (scaleHistoryEl) {
+      scaleHistoryEl.replaceChildren();
+      for (const item of report.history || []) {
+        const row = document.createElement("li");
+        row.className = item.status === "closed" ? "is-closed" : "is-open";
+        row.textContent = `${item.status === "closed" ? "Closed" : "Open"} · ${options.formatReportAge ? options.formatReportAge(item.at) : ""}`;
+        scaleHistoryEl.appendChild(row);
+      }
+      scaleHistoryEl.hidden = !(report.history || []).length;
+    }
   }
   if (distanceEl) {
     distanceEl.textContent = options.distanceText || "";

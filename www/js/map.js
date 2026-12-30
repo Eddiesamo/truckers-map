@@ -431,7 +431,9 @@ function createGlMarkerLayer(gl, whenReady) {
           const existing = markers.get(place.id);
           if (existing) {
             existing.setLngLat([lon, lat]);
-            existing.getElement().querySelector(".pin, .brand-pin")?.classList.toggle("is-selected", place.id === selectedId);
+            const root = existing.getElement();
+            root.querySelector(".pin, .brand-pin")?.classList.toggle("is-selected", place.id === selectedId);
+            paintScaleChip(root, place);
             continue;
           }
           const el = pinElement(category, place, selectedId);
@@ -1115,8 +1117,25 @@ function pinElement(category, place, selectedId) {
     el.style.width = `${size}px`;
     el.style.height = `${size}px`;
   }
+  paintScaleChip(el, place);
   el.title = formatTitle(place);
   return el;
+}
+
+function paintScaleChip(el, place) {
+  if (place.category !== "weigh_station") return;
+  let chip = el.querySelector(".scale-chip");
+  if (!chip) {
+    chip = document.createElement("span");
+    chip.className = "scale-chip";
+    el.appendChild(chip);
+  }
+  const closed = place.scaleStatus === "closed";
+  chip.textContent = closed ? "CLOSED" : "OPEN";
+  chip.classList.toggle("is-closed", closed);
+  chip.classList.toggle("is-reported", Boolean(place.scaleReported));
+  el.style.width = "54px";
+  el.style.height = "58px";
 }
 
 function clearanceElement(hazard, selectedId) {
@@ -1173,11 +1192,14 @@ function pinIcon(category, place, selectedId) {
   const inner = category.glyph.startsWith("<")
     ? category.glyph
     : `<span class="pin-letter">${category.glyph}</span>`;
+  const chip = place.category === "weigh_station"
+    ? `<span class="scale-chip${place.scaleStatus === "closed" ? " is-closed" : ""}${place.scaleReported ? " is-reported" : ""}">${place.scaleStatus === "closed" ? "CLOSED" : "OPEN"}</span>`
+    : "";
   return L.divIcon({
     className: "pin-wrap",
-    html: `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    html: `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>${chip}`,
+    iconSize: place.category === "weigh_station" ? [54, 58] : [size, size],
+    iconAnchor: place.category === "weigh_station" ? [27, 21] : [size / 2, size / 2],
   });
 }
 

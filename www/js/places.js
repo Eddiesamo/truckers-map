@@ -346,7 +346,9 @@ export function formatPlace(place) {
         ? "OpenStreetMap has the restriction tag, but no extra details."
         : place.category === "truck_stop"
           ? "Parking, showers, and diesel are not tagged for this stop yet."
-          : "No diesel, shower, parking-count, or hours tags on this place.",
+          : place.category === "weigh_station"
+            ? "Driver reports decide whether this scale is open or closed."
+            : "No diesel, shower, parking-count, or hours tags on this place.",
     phone: tags.phone || tags["contact:phone"] || "",
     website: safeHttpUrl(tags.website || tags["contact:website"] || ""),
     osmUrl: osmType && osmId ? `https://www.openstreetmap.org/${osmType}/${osmId}` : "",
