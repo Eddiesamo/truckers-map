@@ -124,6 +124,9 @@ function paintNearbyStops() {
     nearbyStopList.appendChild(button);
   }
   nearbyStops.hidden = hits.length === 0;
+  if (hits.length && state.loading) {
+    setStatus(`${hits.length} nearby stops · Loading parking and scales…`);
+  }
 }
 
 locateButton.addEventListener("click", () => {
@@ -447,7 +450,9 @@ function updateStatus() {
   retryButton.hidden = !state.error;
   if (state.loading) {
     const stops = countVisible().truck_stop || 0;
-    setStatus(stops ? `${stops} stops · Loading parking and scales…` : "Loading nearby stops…");
+    if (stops) setStatus(`${stops} stops · Loading parking and scales…`);
+    else if (state.driver) setStatus("Nearby truck stops are listed. Loading parking and scales…");
+    else setStatus("Loading nearby stops…");
     return;
   }
   if (state.error) {
@@ -470,7 +475,7 @@ function updateStatus() {
   const counts = countVisible();
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   if (total === 0) {
-    setStatus("No truck stops in this view. Zoom out toward the highway.");
+    setStatus(state.driver ? "Nearby truck stops are listed. Zoom out for highway stops." : "No truck stops in this view. Zoom out toward the highway.");
     return;
   }
   const parts = [];

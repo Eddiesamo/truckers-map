@@ -57,7 +57,7 @@ export const ROUTE_STYLE = {
 export const ROUTE_WIDTHS = {
   glow: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 9, 17, 12, 20, 14],
   casing: ["interpolate", ["linear"], ["zoom"], 10, 5.5, 14, 7, 17, 9.5, 20, 11],
-  fill: ["interpolate", ["linear"], ["zoom"], 10, 3.4, 14, 4.6, 17, 6.4, 20, 8],
+  fill: ["interpolate", ["linear"], ["zoom"], 10, 3.4, 14, 5.2, 17, 7.4, 20, 9],
   dash: ["interpolate", ["linear"], ["zoom"], 10, 1, 17, 1.6, 20, 2],
   traveled: ["interpolate", ["linear"], ["zoom"], 10, 3, 14, 4, 17, 5.5, 20, 7],
 };
@@ -298,7 +298,7 @@ function recolorLand(layer) {
   }
   if (id === "building-3d") {
     setPaint(layer, "fill-extrusion-color", MAP_THEME.building3d);
-    setPaint(layer, "fill-extrusion-opacity", 0.55);
+    setPaint(layer, "fill-extrusion-opacity", 0.32);
   }
   if (id.startsWith("boundary")) setPaint(layer, "line-color", MAP_THEME.boundary);
 }
