@@ -480,6 +480,7 @@ body.nav-mode .layers-drawer {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  min-height: 48px;
   margin-top: 6px;
   padding: 8px 10px;
   border: 0;
@@ -1228,8 +1229,9 @@ body.nav-mode .truck-panel {
   border-top-color: #2c3946;
 }
 
-body.nav-mode .maplibregl-ctrl-top-right {
-  top: calc(132px + env(safe-area-inset-top));
+body.nav-mode .maplibregl-ctrl-top-right,
+body.nav-mode .leaflet-top.leaflet-right {
+  display: none;
 }
 
 body.nav-mode .leaflet-top.leaflet-right {
@@ -1249,7 +1251,8 @@ body.nav-mode .details { display: none; }
 body.nav-mode .leaflet-bottom.leaflet-left,
 body.nav-mode .maplibregl-ctrl-bottom-left,
 body.nav-mode .maplibregl-ctrl-bottom-right {
-  bottom: calc(168px + env(safe-area-inset-bottom));
+  top: calc(280px + env(safe-area-inset-top));
+  bottom: auto;
 }
 
 .leaflet-bar a {
@@ -1275,7 +1278,12 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
     bottom: calc(108px + env(safe-area-inset-bottom));
   }
   .route-panel {
-    top: calc(300px + env(safe-area-inset-top));
+    top: auto;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    max-height: min(52dvh, 460px);
+  }
+  .nearby-stops {
+    bottom: calc(156px + env(safe-area-inset-bottom));
   }
   #directions-btn { padding: 0 10px; }
   #search-form { flex-wrap: wrap; }
@@ -1283,8 +1291,9 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   #search-submit { flex: 1 1 auto; }
   body.route-open .leaflet-top.leaflet-right,
   body.route-open .maplibregl-ctrl-top-right { display: none; }
-  .nav-banner { grid-template-columns: 1fr; }
+  .nav-banner { grid-template-columns: 1fr; gap: 6px; }
   .nav-maneuver { min-width: 0; }
+  .nav-trip { padding: 8px 10px; }
   .truck-panel { top: calc(300px + env(safe-area-inset-top)); }
   .truck-grid { grid-template-columns: 1fr; }
   #nav-distance { font-size: 32px; }

@@ -399,18 +399,24 @@ async function createMapLibreMap(element, view) {
 }
 
 function createGlMarkerLayer(gl, whenReady) {
-  let markers = [];
+  const markers = new Map();
   return {
     setPlaces(places, selectedId, onSelect) {
       whenReady(() => {
-        for (const marker of markers) marker.remove();
-        markers = [];
+        const keep = new Set();
         const drawn = [];
         for (const place of places) {
           const category = categoryById(place.category);
           if (!category) continue;
           const [lat, lon] = spreadOut(place, drawn);
           drawn.push({ lat, lon });
+          keep.add(place.id);
+          const existing = markers.get(place.id);
+          if (existing) {
+            existing.setLngLat([lon, lat]);
+            existing.getElement().querySelector(".pin")?.classList.toggle("is-selected", place.id === selectedId);
+            continue;
+          }
           const el = pinElement(category, place, selectedId);
           el.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -419,7 +425,12 @@ function createGlMarkerLayer(gl, whenReady) {
           const marker = new maplibregl.Marker({ element: el, anchor: "center" })
             .setLngLat([lon, lat])
             .addTo(gl);
-          markers.push(marker);
+          markers.set(place.id, marker);
+        }
+        for (const [id, marker] of markers) {
+          if (keep.has(id)) continue;
+          marker.remove();
+          markers.delete(id);
         }
       });
     },
