@@ -103,19 +103,14 @@ async function loadCommercialStyle(night = false) {
 
 async function createMapLibreMap(element, view) {
   const listeners = { moveend: [], click: [], dragstart: [], zoomend: [], locationerror: [] };
+  // Show a blank map immediately. Waiting for the full road style
+  // before creating the map is what made startup feel stuck.
   let style = darkPlaceholderStyle();
   let rasterFallback = false;
-  let roadStyle = null;
+  let roadStyle = style;
   let basemap = "map";
   let nightMode = false;
-  try {
-    style = await loadCommercialStyle();
-    roadStyle = style;
-  } catch {
-    style = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
-    roadStyle = style;
-    rasterFallback = true;
-  }
+  let styleToken = 0;
 
   const gl = new maplibregl.Map({
     container: element,
@@ -165,6 +160,25 @@ async function createMapLibreMap(element, view) {
     emit("moveend");
   }
   gl.on("load", markStyleReady);
+  function loadRoadStyle() {
+    const token = ++styleToken;
+    loadCommercialStyle(nightMode)
+      .then((fresh) => {
+        if (token !== styleToken || basemap !== "map") return;
+        roadStyle = fresh;
+        rasterFallback = false;
+        gl.setStyle(fresh);
+        restoreAfterStyle();
+      })
+      .catch(() => {
+        if (token !== styleToken || basemap !== "map") return;
+        rasterFallback = true;
+        roadStyle = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
+        gl.setStyle(roadStyle);
+        restoreAfterStyle();
+      });
+  }
+  loadRoadStyle();
   function restoreAfterStyle() {
     // This MapLibre build does not always fire style.load after
     // setStyle(). Wait until the new pictures are ready, then put
@@ -223,15 +237,7 @@ async function createMapLibreMap(element, view) {
       if (next === nightMode) return;
       nightMode = next;
       if (basemap !== "map" || rasterFallback) return;
-      loadCommercialStyle(nightMode)
-        .then((fresh) => {
-          roadStyle = fresh;
-          if (basemap === "map") {
-            gl.setStyle(fresh);
-            restoreAfterStyle();
-          }
-        })
-        .catch(() => {});
+      loadRoadStyle();
     },
     setBasemap(mode) {
       const next = mode === "satellite" ? "satellite" : "map";
@@ -247,22 +253,8 @@ async function createMapLibreMap(element, view) {
       // MapLibre mutates the style object it is given. Reload the
       // commercial road style so Map comes back light, not the raw
       // Liberty colors.
-      loadCommercialStyle(nightMode)
-        .then((fresh) => {
-          roadStyle = fresh;
-          if (basemap === "map") {
-            gl.setMaxZoom(22);
-            gl.setStyle(fresh);
-            restoreAfterStyle();
-          }
-        })
-        .catch(() => {
-          if (basemap === "map") {
-            gl.setMaxZoom(22);
-            gl.setStyle(roadStyle || rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
-            restoreAfterStyle();
-          }
-        });
+      gl.setMaxZoom(22);
+      loadRoadStyle();
     },
     getPitch() {
       return gl.getPitch();
@@ -343,15 +335,17 @@ async function createMapLibreMap(element, view) {
         });
       });
     },
-    locate({ setView = false, maxZoom = 14, onLocated } = {}) {
+    locate({ setView = false, maxZoom = 14, jump = false, onLocated } = {}) {
       if (!navigator.geolocation) {
         emit("locationerror");
         return;
       }
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          const latlng = [position.coords.latitude, position.coords.longitude];
           if (setView) {
-            api.flyTo([position.coords.latitude, position.coords.longitude], maxZoom);
+            if (jump) api.setView(latlng, maxZoom, { animate: false });
+            else api.flyTo(latlng, maxZoom);
           }
           onLocated?.({
             lat: position.coords.latitude,
@@ -359,7 +353,7 @@ async function createMapLibreMap(element, view) {
           });
         },
         () => emit("locationerror"),
-        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
       );
     },
     createMarkerLayer() {
@@ -966,7 +960,7 @@ function createLeafletMap(element, view) {
           onLocated?.({ lat: position.coords.latitude, lon: position.coords.longitude });
         },
         () => map.fire("locationerror"),
-        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
       );
     },
     createMarkerLayer() {

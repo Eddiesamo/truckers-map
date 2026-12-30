@@ -6,7 +6,7 @@
 // After you edit the app, change CACHE below. Phones drop the old
 // files and download the new ones on the next visit.
 
-const CACHE = "truckers-map-shell-v45";
+const CACHE = "truckers-map-shell-v46";
 const TILE_CACHE = "truckers-map-tiles-v1";
 const TILE_LIMIT = 900;
 
@@ -109,7 +109,22 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("./index.html")));
+    // Open the cached page immediately on the next launch, then
+    // refresh it in the background.
+    event.respondWith(
+      caches.match("./index.html").then((cached) => {
+        const update = fetch(request)
+          .then((response) => {
+            if (response && response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || update;
+      })
+    );
     return;
   }
 
