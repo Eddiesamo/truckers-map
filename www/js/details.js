@@ -14,12 +14,23 @@ const facts = document.querySelector("#details-facts");
 const amenities = document.querySelector("#details-amenities");
 const emptyNote = document.querySelector("#details-empty");
 const navigateButton = document.querySelector("#details-navigate");
+const saveButton = document.querySelector("#details-save");
+const distanceEl = document.querySelector("#details-distance");
 const directions = document.querySelector("#details-directions");
 const links = document.querySelector("#details-links");
 const closeButton = document.querySelector("#details-close");
+const reportForm = document.querySelector("#details-report");
+const scaleBox = document.querySelector("#details-scale");
+const scaleStatusEl = document.querySelector("#details-scale-status");
+const dieselInput = document.querySelector("#report-diesel");
+const parkingInput = document.querySelector("#report-parking");
+const showerInput = document.querySelector("#report-showers");
 
 let onClose = () => {};
 let onNavigate = () => {};
+let onSave = () => {};
+let onReport = () => {};
+let onScale = () => {};
 let currentPlace = null;
 
 closeButton.addEventListener("click", () => {
@@ -30,11 +41,57 @@ navigateButton.addEventListener("click", () => {
   if (currentPlace) onNavigate(currentPlace);
 });
 
-export function showDetails(place, closeHandler, navigateHandler) {
+saveButton?.addEventListener("click", () => {
+  if (currentPlace) onSave(currentPlace);
+});
+
+reportForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!currentPlace) return;
+  onReport(currentPlace, {
+    dieselPrice: dieselInput?.value,
+    parkingSpaces: parkingInput?.value,
+    showers: showerInput?.value,
+  });
+});
+
+document.querySelector("#details-scale-open")?.addEventListener("click", () => {
+  if (currentPlace) onScale(currentPlace, "open");
+});
+document.querySelector("#details-scale-closed")?.addEventListener("click", () => {
+  if (currentPlace) onScale(currentPlace, "closed");
+});
+
+export function showDetails(place, closeHandler, navigateHandler, options = {}) {
   const info = formatPlace(place);
   onClose = closeHandler || (() => {});
   onNavigate = navigateHandler || (() => {});
+  onSave = options.onSave || (() => {});
+  onReport = options.onReport || (() => {});
+  onScale = options.onScale || (() => {});
   currentPlace = place;
+  if (reportForm) {
+    const stop = place.category === "truck_stop" || place.category === "parking";
+    reportForm.hidden = !stop;
+    if (dieselInput) dieselInput.value = options.dieselPrice || "";
+    if (parkingInput) parkingInput.value = options.parkingSpaces || "";
+    if (showerInput) showerInput.value = options.showers || "";
+  }
+  if (scaleBox) {
+    const scale = place.category === "weigh_station";
+    scaleBox.hidden = !scale;
+    scaleBox.classList.toggle("is-closed", options.scaleStatus === "closed");
+    if (scaleStatusEl) scaleStatusEl.textContent = options.scaleStatus === "closed" ? "CLOSED" : "OPEN";
+  }
+  if (distanceEl) {
+    distanceEl.textContent = options.distanceText || "";
+    distanceEl.hidden = !options.distanceText;
+  }
+  if (saveButton) {
+    saveButton.hidden = !info.canNavigate;
+    saveButton.textContent = options.saved ? "Saved" : "Save";
+    saveButton.setAttribute("aria-pressed", String(Boolean(options.saved)));
+  }
   kicker.textContent = info.kicker;
   kicker.style.color = info.color;
   title.textContent = info.title;
@@ -61,7 +118,7 @@ export function showDetails(place, closeHandler, navigateHandler) {
     facts.appendChild(item);
   }
   emptyNote.textContent = info.emptyNote;
-  emptyNote.hidden = !info.emptyNote;
+  emptyNote.hidden = !info.emptyNote || place.category === "truck_stop";
 
   directions.hidden = false;
   navigateButton.hidden = !info.canNavigate;
@@ -81,6 +138,9 @@ export function hideDetails() {
   onClose();
   onClose = () => {};
   onNavigate = () => {};
+  onSave = () => {};
+  onReport = () => {};
+  onScale = () => {};
 }
 
 export function detailsAreOpen() {

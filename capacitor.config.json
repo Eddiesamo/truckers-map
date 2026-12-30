@@ -2,7 +2,13 @@
   "appId": "com.truckersmap.app",
   "appName": "Truckers Map",
   "webDir": "www",
+  "backgroundColor": "#12181f",
   "server": {
     "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#12181f",
+    "preferredContentMode": "mobile"
   }
 }

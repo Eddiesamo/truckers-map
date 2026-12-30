@@ -718,6 +718,7 @@ export function createNavUi(options) {
     paintCamera();
     enterCloseView();
     speak(simulate ? "Starting simulated navigation." : "Starting navigation.");
+    keepScreenAwake(true);
 
     if (simulate) {
       tickSimulation();
@@ -846,6 +847,7 @@ export function createNavUi(options) {
       : upcoming;
     navIcon.innerHTML = maneuverSvg(showStep?.icon || "straight");
     navDistance.textContent = progress.arrived ? "Arrived" : formatDistance(progress.distanceToManeuver);
+    banner.classList.toggle("is-arrived", Boolean(progress.arrived));
     const showIndex = state.route.steps.indexOf(showStep);
     let thenIndex = showIndex + 1;
     while (
@@ -861,9 +863,11 @@ export function createNavUi(options) {
       streetLabel(progress.currentStep) ||
       "On route";
     navStreet.textContent = road;
-    navInstruction.textContent = progress.offRoute
-      ? "Off route — recalculating if you stay off the line."
-      : formatManeuver(showStep || {});
+    navInstruction.textContent = progress.arrived
+      ? state.end?.label || "You have arrived."
+      : progress.offRoute
+        ? "Off route — recalculating if you stay off the line."
+        : formatManeuver(showStep || {});
     navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
     navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
     navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
@@ -1108,8 +1112,25 @@ export function createNavUi(options) {
       });
     }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
+    keepScreenAwake(false);
     if (keepRoute && state.route) routeLayer.fit();
     closePlanner();
+  }
+
+  let wakeLock = null;
+
+  async function keepScreenAwake(on) {
+    try {
+      if (!on) {
+        await wakeLock?.release();
+        wakeLock = null;
+        return;
+      }
+      if (!navigator.wakeLock?.request) return;
+      wakeLock = await navigator.wakeLock.request("screen");
+    } catch {
+      wakeLock = null;
+    }
   }
 
   function isNavigating() {

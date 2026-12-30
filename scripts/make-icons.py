@@ -50,6 +50,7 @@ def main():
     draw(512, maskable=False).save(OUT / "icon-512.png")
     draw(512, maskable=True).save(OUT / "icon-maskable-512.png")
     draw(512, maskable=False).resize((32, 32), Image.Resampling.LANCZOS).save(OUT / "favicon-32.png")
+    draw(1024, maskable=False).save(OUT / "icon-1024.png")
     print(f"Wrote icons in {OUT}")
 
 

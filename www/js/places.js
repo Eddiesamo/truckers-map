@@ -265,13 +265,22 @@ function placeTitle(place) {
   return category ? category.label.replace(/s$/, "") : "Place";
 }
 
+export function showerLabel(tags = {}) {
+  if (tags.shower_label) return tags.shower_label;
+  const value = String(tags.shower || tags.showers || "").toLowerCase();
+  if (value === "no") return "No showers";
+  if (value.startsWith("yes")) return "Showers";
+  return "";
+}
+
 export function stopAmenities(tags = {}) {
-  const showers = tags.shower === "yes" || tags.showers === "yes";
-  const parking = tags["capacity:hgv"] ? `${tags["capacity:hgv"]} truck spaces` : "";
+  const showers = showerLabel(tags);
+  const parking = tags.parking_label || (tags["capacity:hgv"] ? `${tags["capacity:hgv"]} truck spaces` : "");
+  const diesel = tags.diesel_label || (tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" ? "Diesel" : "");
   return [
-    { label: parking || "Parking count not tagged", on: Boolean(parking) },
-    { label: showers ? "Showers" : "Showers not tagged", on: showers },
-    { label: tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" ? "Diesel" : "Diesel not tagged", on: tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" },
+    { label: parking || "Parking count not reported yet", on: Boolean(parking) },
+    { label: showers || "Showers not tagged", on: showers === "Showers" },
+    { label: diesel || "Diesel price not reported yet", on: Boolean(diesel) },
   ];
 }
 
