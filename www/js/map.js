@@ -11,6 +11,8 @@ import {
   NAV_POV_PITCH,
   NAV_POV_ZOOM,
   SATELLITE_ATTRIBUTION,
+  SATELLITE_PLACES_URL,
+  SATELLITE_ROADS_URL,
   SATELLITE_URL,
   TILE_ATTRIBUTION,
   TILE_URL,
@@ -201,7 +203,8 @@ async function createMapLibreMap(element, view) {
       basemap = next;
       ready = false;
       if (next === "satellite") {
-        gl.setStyle(satelliteStyle(SATELLITE_URL, SATELLITE_ATTRIBUTION));
+        gl.setMaxZoom(19);
+        gl.setStyle(satelliteStyle(SATELLITE_URL, SATELLITE_ATTRIBUTION, SATELLITE_ROADS_URL, SATELLITE_PLACES_URL));
         restoreAfterStyle();
         return;
       }
@@ -212,12 +215,14 @@ async function createMapLibreMap(element, view) {
         .then((fresh) => {
           roadStyle = fresh;
           if (basemap === "map") {
+            gl.setMaxZoom(22);
             gl.setStyle(fresh);
             restoreAfterStyle();
           }
         })
         .catch(() => {
           if (basemap === "map") {
+            gl.setMaxZoom(22);
             gl.setStyle(roadStyle || rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
             restoreAfterStyle();
           }
@@ -748,6 +753,7 @@ function createLeafletMap(element, view) {
     maxZoom: 19,
     attribution: TILE_ATTRIBUTION,
   }).addTo(map);
+  let labelTiles = null;
   L.control.zoom({ position: "topright" }).addTo(map);
   map.setView([view.lat, view.lng], view.zoom);
 
@@ -762,10 +768,20 @@ function createLeafletMap(element, view) {
       if (next === basemap) return;
       basemap = next;
       map.removeLayer(tiles);
+      if (labelTiles) {
+        for (const layer of labelTiles) map.removeLayer(layer);
+        labelTiles = null;
+      }
       tiles = L.tileLayer(next === "satellite" ? SATELLITE_URL : TILE_URL, {
         maxZoom: 19,
         attribution: next === "satellite" ? SATELLITE_ATTRIBUTION : TILE_ATTRIBUTION,
       }).addTo(map);
+      if (next === "satellite") {
+        labelTiles = [
+          L.tileLayer(SATELLITE_ROADS_URL, { maxZoom: 19, opacity: 1 }).addTo(map),
+          L.tileLayer(SATELLITE_PLACES_URL, { maxZoom: 19, opacity: 0.92 }).addTo(map),
+        ];
+      }
     },
     on(name, fn) {
       map.on(name, fn);

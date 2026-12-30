@@ -141,6 +141,14 @@ export const SATELLITE_URL =
 export const SATELLITE_ATTRIBUTION =
   "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community";
 
+// Hybrid labels so satellite stays readable while driving, the way
+// Hammer and Trucker Path keep road names on their imagery.
+export const SATELLITE_ROADS_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
+
+export const SATELLITE_PLACES_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+
 // How close two dots of the same kind must be before we treat
 // them as one place. Truck stops are often mapped twice: a big
 // services area plus a fuel node in the middle of it.

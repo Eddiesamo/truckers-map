@@ -85,7 +85,7 @@ export function darkPlaceholderStyle() {
   };
 }
 
-export function satelliteStyle(tileUrl, attribution) {
+export function satelliteStyle(tileUrl, attribution, roadsUrl, placesUrl) {
   return {
     version: 8,
     sources: {
@@ -96,10 +96,45 @@ export function satelliteStyle(tileUrl, attribution) {
         attribution,
         maxzoom: 19,
       },
+      satelliteRoads: {
+        type: "raster",
+        tiles: [roadsUrl],
+        tileSize: 256,
+        maxzoom: 19,
+      },
+      satellitePlaces: {
+        type: "raster",
+        tiles: [placesUrl],
+        tileSize: 256,
+        maxzoom: 19,
+      },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#1b242c" } },
-      { id: "satellite", type: "raster", source: "satellite" },
+      { id: "background", type: "background", paint: { "background-color": "#0c1216" } },
+      {
+        id: "satellite",
+        type: "raster",
+        source: "satellite",
+        paint: {
+          "raster-contrast": 0.18,
+          "raster-saturation": 0.2,
+          "raster-brightness-min": 0.03,
+          "raster-fade-duration": 0,
+          "raster-resampling": "linear",
+        },
+      },
+      {
+        id: "satellite-roads",
+        type: "raster",
+        source: "satelliteRoads",
+        paint: { "raster-opacity": 1, "raster-fade-duration": 0 },
+      },
+      {
+        id: "satellite-places",
+        type: "raster",
+        source: "satellitePlaces",
+        paint: { "raster-opacity": 0.92, "raster-fade-duration": 0 },
+      },
     ],
   };
 }
