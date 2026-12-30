@@ -30,6 +30,7 @@ import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute, shower
 import { dieselLabel, formatReportAge, parkingLabel, saveReport, saveScaleReport, scaleStatus } from "./reports.js";
 import { nearbyScales, passByUpdate } from "./scales.js";
 import { formatProfileSummary, loadTruckProfile } from "./truck-profile.js";
+import { isNightAt } from "./sky.js";
 import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
 
 const statusEl = document.querySelector("#status");
@@ -96,6 +97,7 @@ const nav = createNavUi({
     paintNavStops(nav.currentRoute?.());
     const fix = nav.driverFix?.();
     if (fix) checkScales(fix);
+    renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature, nextExitId());
   },
 });
 
@@ -353,6 +355,7 @@ function buildBasemapTabs() {
   if (loadBasemap() === "satellite") map.setBasemap?.("satellite");
   paintBasemapTabs();
   applyThemeChoice();
+  setInterval(applyThemeChoice, 60000);
 }
 
 function loadThemeChoice() {
@@ -360,14 +363,10 @@ function loadThemeChoice() {
   return saved === "day" || saved === "night" ? saved : "auto";
 }
 
-function nightByClock(now = new Date()) {
-  const hour = now.getHours();
-  return hour >= 19 || hour < 6;
-}
-
 function applyThemeChoice() {
   const choice = loadThemeChoice();
-  const night = choice === "night" || (choice === "auto" && nightByClock());
+  const here = state.driver || nav.driverFix?.();
+  const night = choice === "night" || (choice === "auto" && isNightAt(here?.lat, here?.lon));
   map.setNight?.(night);
   document.body.classList.toggle("night-map", night);
   for (const [button, value] of [
@@ -549,6 +548,19 @@ function visibleHazards() {
     }
     return bounds.contains([hazard.lat, hazard.lon]);
   });
+}
+
+function nextExitId() {
+  if (!nav.isNavigating?.()) return null;
+  const fix = state.driver || nav.driverFix?.();
+  if (!fix) return null;
+  let best = null;
+  for (const exit of state.exits) {
+    const meters = metersBetween(fix, exit);
+    if (meters > 4000) continue;
+    if (!best || meters < best.meters) best = { id: exit.id, meters };
+  }
+  return best?.id || null;
 }
 
 function visibleExits() {
@@ -750,7 +762,7 @@ function withScalePin(place) {
 
 function draw() {
   renderMarkers(markers, visiblePlaces().map(withScalePin), state.selectedId, selectFeature);
-  renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature);
+  renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature, nextExitId());
 }
 
 function updateStatus() {

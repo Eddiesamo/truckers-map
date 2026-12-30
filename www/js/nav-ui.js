@@ -124,6 +124,9 @@ export function createNavUi(options) {
   const layersNavButton = document.querySelector("#nav-layers");
   const settingsButton = document.querySelector("#nav-settings");
   const endButton = document.querySelector("#nav-end");
+  const voiceSheet = document.querySelector("#voice-sheet");
+  const voiceOnButton = document.querySelector("#voice-on");
+  const voiceOffButton = document.querySelector("#voice-off");
   const layersDrawer = document.querySelector("#layers-drawer");
   const layersButton = document.querySelector("#layers-btn");
   const topbar = document.querySelector(".topbar");
@@ -244,17 +247,18 @@ export function createNavUi(options) {
     enterCloseView();
   });
   voiceButton.addEventListener("click", () => {
-    state.voice = !state.voice;
-    localStorage.setItem("truckers-map-voice", state.voice ? "1" : "0");
-    paintVoice();
-    if (!state.voice && window.speechSynthesis) window.speechSynthesis.cancel();
+    const open = voiceSheet?.hidden !== false;
+    closeNavSheets();
+    setVoiceSheetOpen(open);
   });
+  voiceOnButton?.addEventListener("click", () => setVoice(true));
+  voiceOffButton?.addEventListener("click", () => setVoice(false));
   layersNavButton.addEventListener("click", () => {
     const open = layersDrawer.hidden;
     setTruckPanelOpen(false);
     setLayersOpen(open);
   });
-  settingsButton.addEventListener("click", () => {
+  settingsButton?.addEventListener("click", () => {
     const open = truckPanel.hidden;
     setLayersOpen(false);
     setTruckPanelOpen(open);
@@ -287,10 +291,26 @@ export function createNavUi(options) {
     return localStorage.getItem("truckers-map-voice") === "1";
   }
 
+  function setVoice(on) {
+    state.voice = Boolean(on);
+    localStorage.setItem("truckers-map-voice", state.voice ? "1" : "0");
+    paintVoice();
+    if (!state.voice && window.speechSynthesis) window.speechSynthesis.cancel();
+    setVoiceSheetOpen(false);
+  }
+
+  function setVoiceSheetOpen(open) {
+    if (!voiceSheet) return;
+    voiceSheet.hidden = !open;
+    voiceButton.setAttribute("aria-expanded", String(open));
+  }
+
   function paintVoice() {
     voiceButton.setAttribute("aria-pressed", String(state.voice));
     voiceButton.querySelector("span").textContent = state.voice ? "Voice on" : "Voice";
-    voiceButton.setAttribute("aria-label", state.voice ? "Turn voice guidance off" : "Turn voice guidance on");
+    voiceButton.setAttribute("aria-label", "Voice settings");
+    voiceOnButton?.classList.toggle("is-on", state.voice);
+    voiceOffButton?.classList.toggle("is-on", !state.voice);
   }
 
   function paintCamera() {
@@ -305,16 +325,15 @@ export function createNavUi(options) {
       following ? (use3d ? "Switch to 2D view" : "Switch to 3D view") : use3d ? "Return to 3D view" : "Return to 2D view"
     );
     viewButton.disabled = !map.supports3d;
-    overviewButton.hidden = !state.navigating;
-    overviewButton.textContent = state.camera === "overview" ? "Back to driving view" : "Route overview";
+    overviewButton.setAttribute("aria-pressed", String(state.camera === "overview"));
+    overviewButton.querySelector("span").textContent = state.camera === "overview" ? "Drive" : "Overview";
   }
 
   function setTruckPanelOpen(open) {
     truckPanel.hidden = !open;
     truckButton.setAttribute("aria-expanded", String(open && !state.navigating));
-    settingsButton.setAttribute("aria-expanded", String(open && state.navigating));
+    settingsButton?.setAttribute("aria-expanded", String(open && state.navigating));
     truckTitle.textContent = state.navigating ? "Navigation settings" : "Truck profile";
-    overviewButton.hidden = !state.navigating;
     if (open) paintTruckForm();
   }
 
@@ -327,6 +346,7 @@ export function createNavUi(options) {
   function closeNavSheets() {
     setTruckPanelOpen(false);
     setLayersOpen(false);
+    setVoiceSheetOpen(false);
   }
 
   function driverLatLng() {
@@ -712,6 +732,8 @@ export function createNavUi(options) {
     state.headingFix = null;
     state.travelHeading = null;
     document.body.classList.add("nav-mode");
+    map.setDrivingView?.(true);
+    map.setGestureLock?.(false);
     banner.hidden = false;
     navBar.hidden = false;
     onRouteChange?.(state.route);
@@ -836,6 +858,9 @@ export function createNavUi(options) {
       }
     }
     state.lastProgressMeters = progress.progressMeters;
+    const moving = Number(fix.speedMps) > 2.2 || state.simulating;
+    map.setGestureLock?.(moving && state.camera === "close");
+    document.body.classList.toggle("is-moving", moving);
     paintBanner(progress, fix);
     maybeSpeak(progress);
     if (!state.simulating) maybeReroute(fix, progress);
@@ -1101,13 +1126,14 @@ export function createNavUi(options) {
     state.navigating = false;
     state.simulating = false;
     document.body.classList.remove("nav-mode");
+    map.setDrivingView?.(false);
+    map.setGestureLock?.(false);
     banner.hidden = true;
     navBar.hidden = true;
     topbar.hidden = false;
     state.speedLimit = null;
     state.limitController?.abort();
     closeNavSheets();
-    overviewButton.hidden = true;
     bottombar.hidden = false;
     routeLayer.hideDriver();
     map.stopFollow?.();

@@ -92,6 +92,11 @@ function stubStyle() {
         paint: { "text-color": "#000" },
       },
       { id: "poi_r1", type: "symbol", paint: { "text-color": "#666" } },
+      {
+        id: "building-3d",
+        type: "fill-extrusion",
+        paint: { "fill-extrusion-color": "#ccc", "fill-extrusion-opacity": 0.6 },
+      },
     ],
   };
 }
@@ -105,6 +110,7 @@ test("commercial style turns land and water into a light driving theme", () => {
   assert.equal(MAP_THEME.land, "#f7f6f2");
   assert.equal(MAP_THEME.motorway, "#7a5fbf");
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
+  assert.equal(style.layers.find((layer) => layer.id === "building-3d").layout.visibility, "none");
   const waterLabel = style.layers.find((layer) => layer.id === "waterway_line_label");
   assert.equal(waterLabel.paint["line-color"], undefined);
   assert.equal(style.layers.find((layer) => layer.id === "waterway_river").paint["line-color"], MAP_THEME.waterway);

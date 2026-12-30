@@ -71,8 +71,8 @@ export function renderMarkers(layer, places, selectedId, onSelect) {
   layer.setPlaces(places, selectedId, onSelect);
 }
 
-export function renderHazards(layer, hazards, exits, selectedId, onSelect) {
-  layer.setHazards(hazards, exits, selectedId, onSelect);
+export function renderHazards(layer, hazards, exits, selectedId, onSelect, nextExitId = null) {
+  layer.setHazards(hazards, exits, selectedId, onSelect, nextExitId);
 }
 
 function wrapBounds(south, west, north, east) {
@@ -141,6 +141,8 @@ async function createMapLibreMap(element, view) {
   let followCurrent = null;
   let followFrame = 0;
   let followLastTick = 0;
+  let followPaint = null;
+  let drivingView = false;
   function markUserGesture() {
     lastUserGesture = Date.now();
   }
@@ -158,6 +160,7 @@ async function createMapLibreMap(element, view) {
   function markStyleReady() {
     ready = true;
     pending.splice(0).forEach((fn) => fn());
+    applyDrivingView(gl, drivingView);
     emit("style");
     emit("moveend");
   }
@@ -198,6 +201,22 @@ async function createMapLibreMap(element, view) {
     },
     getBasemap() {
       return basemap;
+    },
+    setDrivingView(on) {
+      drivingView = Boolean(on);
+      whenReady(() => applyDrivingView(gl, drivingView));
+    },
+    setGestureLock(on) {
+      const locked = Boolean(on);
+      const method = locked ? "disable" : "enable";
+      gl.dragPan[method]();
+      gl.scrollZoom[method]();
+      gl.touchZoomRotate[method]();
+      gl.doubleClickZoom[method]();
+      gl.boxZoom[method]();
+    },
+    onFollowPaint(fn) {
+      followPaint = fn;
     },
     setNight(on) {
       const next = Boolean(on);
@@ -347,7 +366,9 @@ async function createMapLibreMap(element, view) {
       return createGlMarkerLayer(gl, whenReady);
     },
     createRouteLayer() {
-      return createGlRouteLayer(gl, whenReady, api);
+      const layer = createGlRouteLayer(gl, whenReady, api);
+      api.onFollowPaint((pos) => layer.paintFollow?.(pos));
+      return layer;
     },
     createHazardLayer() {
       return createGlHazardLayer(gl, whenReady);
@@ -365,8 +386,10 @@ async function createMapLibreMap(element, view) {
       // moves the truck down the screen so it sits near the bottom
       // center, looking forward up the road.
       padding: {
-        top: Math.round(height * (flat ? 0.42 : 0.54)),
-        bottom: 64,
+        // Lower-middle: room ahead on the road, and the truck stays
+        // above the bottom controls.
+        top: Math.round(height * (flat ? 0.28 : 0.34)),
+        bottom: Math.round(height * 0.18),
         left: 0,
         right: 0,
       },
@@ -393,16 +416,21 @@ async function createMapLibreMap(element, view) {
       // Lock the camera to the truck so it stays planted on screen
       // even when the browser paints slowly. Only heading eases,
       // and that ease is based on elapsed time, not frame count.
-      followCurrent.lat = followTarget.lat;
-      followCurrent.lon = followTarget.lon;
-      const headingT = 1 - Math.exp(-dt / 90);
+      // Ease both the truck position and the map rotation so the
+      // road slides under the cab instead of jumping each GPS fix.
+      const posT = 1 - Math.exp(-dt / 160);
+      const headingT = 1 - Math.exp(-dt / 140);
+      followCurrent.lat = lerp(followCurrent.lat, followTarget.lat, posT);
+      followCurrent.lon = lerp(followCurrent.lon, followTarget.lon, posT);
       followCurrent.heading = lerpHeading(followCurrent.heading, followTarget.heading, headingT);
       followCurrent.height = followTarget.height;
       followCurrent.pitch = followTarget.pitch;
     }
     gl.jumpTo(povCamera(followCurrent.lat, followCurrent.lon, followCurrent.heading, followCurrent.height, followCurrent.pitch));
+    followPaint?.(followCurrent);
     const headingLeft = Math.abs(((followCurrent.heading - followTarget.heading + 540) % 360) - 180);
-    if (headingLeft > 0.4) followFrame = requestAnimationFrame(tickFollow);
+    const moved = Math.abs(followCurrent.lat - followTarget.lat) + Math.abs(followCurrent.lon - followTarget.lon);
+    if (headingLeft > 0.4 || moved > 0.000002) followFrame = requestAnimationFrame(tickFollow);
   }
 
   element.addEventListener("wheel", () => {
@@ -518,7 +546,7 @@ function createGlHazardLayer(gl, whenReady) {
   }
 
   return {
-    setHazards(hazards, exits, selectedId, selectHandler) {
+    setHazards(hazards, exits, selectedId, selectHandler, nextExitId = null) {
       current = hazards;
       onSelect = selectHandler;
       whenReady(() => {
@@ -530,7 +558,7 @@ function createGlHazardLayer(gl, whenReady) {
         // Draw exits first so low-clearance badges stay on top and
         // remain tappable when they share an interchange.
         for (const exit of exits || []) {
-          const el = exitElement(exit);
+          const el = exitElement(exit, exit.id === nextExitId);
           markers.push(
             new maplibregl.Marker({ element: el, anchor: "center" })
               .setLngLat([exit.lon, exit.lat])
@@ -782,6 +810,10 @@ function createGlRouteLayer(gl, whenReady, api) {
         driver.getElement().classList.toggle("is-pov", pov);
       });
     },
+    paintFollow(pos) {
+      if (!driver || !pos) return;
+      driver.setLngLat([pos.lon, pos.lat]);
+    },
     setProgress(progressMeters) {
       whenReady(() => {
         ensureLayers();
@@ -844,6 +876,21 @@ function createLeafletMap(element, view) {
       return basemap;
     },
     setNight() {},
+    setDrivingView() {},
+    setGestureLock(on) {
+      if (on) {
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.doubleClickZoom.disable();
+      } else {
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.scrollWheelZoom.enable();
+        map.doubleClickZoom.enable();
+      }
+    },
+    onFollowPaint() {},
     setBasemap(mode) {
       const next = mode === "satellite" ? "satellite" : "map";
       if (next === basemap) return;
@@ -1025,7 +1072,7 @@ function createLeafletRouteLayer(map) {
 function createLeafletHazardLayer(map) {
   const group = L.layerGroup().addTo(map);
   return {
-    setHazards(hazards, exits, selectedId, onSelect) {
+    setHazards(hazards, exits, selectedId, onSelect, nextExitId = null) {
       group.clearLayers();
       for (const hazard of hazards) {
         if (hazard.category === "restricted_road" && hazard.geometry?.length >= 2) {
@@ -1044,7 +1091,7 @@ function createLeafletHazardLayer(map) {
         L.marker([exit.lat, exit.lon], {
           icon: L.divIcon({
             className: "pin-wrap",
-            html: exitElement(exit).outerHTML,
+            html: exitElement(exit, exit.id === nextExitId).outerHTML,
             iconSize: [54, 22],
             iconAnchor: [27, 11],
           }),
@@ -1147,11 +1194,30 @@ function clearanceElement(hazard, selectedId) {
   return el;
 }
 
-function exitElement(exit) {
+function exitElement(exit, next = false) {
   const el = document.createElement("div");
   el.className = "pin-wrap";
-  el.innerHTML = `<span class="exit-badge">Exit ${escapeHtml(exit.tags.ref)}</span>`;
+  el.innerHTML = `<span class="exit-badge${next ? " is-next" : ""}">Exit ${escapeHtml(exit.tags.ref)}</span>`;
   return el;
+}
+
+function applyDrivingView(gl, on) {
+  if (!gl.getStyle()?.layers) return;
+  for (const layer of gl.getStyle().layers) {
+    const extrusion = layer.type === "fill-extrusion" || layer.id === "building-3d";
+    const quiet =
+      layer.id === "building" ||
+      extrusion ||
+      layer.id === "highway-name-minor" ||
+      layer.id.startsWith("poi") ||
+      layer.id.startsWith("place_suburb") ||
+      layer.id.startsWith("place_village") ||
+      layer.id === "housenumber";
+    if (!quiet || !gl.getLayer(layer.id)) continue;
+    // 3D buildings stay hidden even after navigation ends, so a style
+    // reload cannot put ghost towers back on the road.
+    gl.setLayoutProperty(layer.id, "visibility", extrusion || on ? "none" : "visible");
+  }
 }
 
 function formatTitle(place) {
@@ -1216,7 +1282,7 @@ function truckMarkup() {
   // Top-down semi: cab at the top of the SVG, trailer behind it.
   // Heading 0 means the truck is pointing up the screen.
   return `<span class="truck-icon" aria-hidden="true">
-    <svg viewBox="0 0 64 128" width="34" height="68">
+    <svg viewBox="0 0 64 128" width="42" height="84">
       <rect x="18" y="46" width="28" height="72" rx="3" fill="#d5dde6" stroke="#1a222b" stroke-width="2"></rect>
       <rect x="21" y="52" width="22" height="7" rx="1" fill="#8b9aab"></rect>
       <rect x="21" y="104" width="22" height="8" rx="1" fill="#8b9aab"></rect>
@@ -1239,7 +1305,7 @@ function driverIcon(heading) {
   return L.divIcon({
     className: "pin-wrap",
     html: `<span style="display:block;transform:rotate(${heading}deg)">${truckMarkup()}</span>`,
-    iconSize: [40, 76],
-    iconAnchor: [20, 38],
+    iconSize: [48, 92],
+    iconAnchor: [24, 46],
   });
 }

@@ -6,9 +6,9 @@
 // After you edit the app, change CACHE below. Phones drop the old
 // files and download the new ones on the next visit.
 
-const CACHE = "truckers-map-shell-v40";
+const CACHE = "truckers-map-shell-v43";
 const TILE_CACHE = "truckers-map-tiles-v1";
-const TILE_LIMIT = 500;
+const TILE_LIMIT = 900;
 
 const SHELL = [
   "./",
@@ -28,6 +28,7 @@ const SHELL = [
   "./js/reports.js",
   "./js/scales.js",
   "./js/brands.js",
+  "./js/sky.js",
   "./js/map-style.js",
   "./js/map.js",
   "./js/nav.js",
@@ -74,7 +75,8 @@ function isMapAsset(url) {
     url.hostname === "tiles.openfreemap.org" ||
     url.hostname.endsWith(".openfreemap.org") ||
     url.hostname === "server.arcgisonline.com" ||
-    url.hostname === "tile.openstreetmap.org"
+    url.hostname === "tile.openstreetmap.org" ||
+    url.hostname === "tiles.openfreemap.org"
   );
 }
 

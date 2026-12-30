@@ -871,6 +871,16 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+.exit-badge.is-next {
+  min-height: 28px;
+  padding: 2px 9px;
+  background: #f0a202;
+  color: #1a1202;
+  border-color: #fff7d6;
+  font-size: 13px;
+  box-shadow: 0 0 0 3px rgba(240, 162, 2, 0.35);
+}
+
 .route-panel {
   position: absolute;
   z-index: 820;
@@ -1145,7 +1155,7 @@ input:focus-visible {
 #nav-distance,
 #nav-next-distance {
   display: block;
-  font-size: 22px;
+  font-size: 26px;
   line-height: 1;
   letter-spacing: -0.03em;
   color: #fff;
@@ -1153,7 +1163,7 @@ input:focus-visible {
 
 #nav-street {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #fff;
   white-space: nowrap;
@@ -1440,11 +1450,11 @@ body.nav-mode .truck-panel {
   bottom: calc(10px + env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
-  background: rgba(12, 18, 24, 0.96);
+  gap: 6px;
+  padding: 8px;
+  background: rgba(16, 22, 28, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow: var(--shadow);
 }
 
@@ -1453,24 +1463,50 @@ body.nav-mode .truck-panel {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 68px;
+  gap: 3px;
+  min-height: 58px;
   border: 0;
-  border-radius: 16px;
-  padding: 8px 6px;
+  border-radius: 12px;
+  padding: 6px 4px;
+  background: #1c2732;
+  color: #f4f7fa;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.voice-sheet {
+  position: absolute;
+  z-index: 910;
+  left: 12px;
+  right: 12px;
+  bottom: calc(148px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(16, 22, 28, 0.96);
+  color: #fff;
+}
+.voice-sheet p { grid-column: 1 / -1; margin: 0; font-weight: 800; }
+.voice-sheet button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
   background: #243140;
   color: #fff;
   font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.01em;
 }
+.voice-sheet button.is-on { background: #1f4d3a; color: #dcfce7; }
 
 .nav-dock-btn svg { display: block; }
 
 .nav-dock-btn[aria-pressed="true"],
 .nav-dock-btn[aria-expanded="true"] {
-  background: var(--cyan);
-  color: #042028;
+  background: #2c4254;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #8fb4c9;
 }
 
 #nav-recenter.is-needed {
@@ -1505,8 +1541,8 @@ body.nav-mode .truck-panel {
 
 .truck-icon {
   display: block;
-  width: 34px;
-  height: 68px;
+  width: 42px;
+  height: 84px;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
 }
 
@@ -1517,8 +1553,8 @@ body.nav-mode .truck-panel {
 }
 
 .driver-marker.is-pov .truck-icon {
-  width: 46px;
-  height: 92px;
+  width: 52px;
+  height: 104px;
 }
 
 .maplibregl-canvas { outline: none; }
@@ -1642,7 +1678,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   #nav-instruction { font-size: 13px; }
   .nav-icon { width: 44px; height: 44px; }
   .nav-maneuver, .nav-trip { padding: 10px; }
-  .nav-dock-btn { min-height: 64px; font-size: 12px; }
+  .nav-dock-btn { min-height: 56px; font-size: 12px; }
   body.nav-mode .layers-drawer,
   body.nav-mode .truck-panel {
     top: auto;

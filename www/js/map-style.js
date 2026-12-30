@@ -326,10 +326,14 @@ function recolorLand(layer) {
   if (id === "building") {
     setPaint(layer, "fill-color", activeTheme.building);
     setPaint(layer, "fill-outline-color", "#d5dbe1");
+    setPaint(layer, "fill-opacity", 0.55);
   }
-  if (id === "building-3d") {
-    setPaint(layer, "fill-extrusion-color", activeTheme.building3d);
-    setPaint(layer, "fill-extrusion-opacity", 0.32);
+  if (id === "building-3d" || layer.type === "fill-extrusion") {
+    // Translucent extrusions look like ghost towers sitting on the
+    // road. Keep flat building footprints, and hide the 3D blocks.
+    layer.layout = layer.layout || {};
+    layer.layout.visibility = "none";
+    setPaint(layer, "fill-extrusion-opacity", 0);
   }
   if (id.startsWith("boundary")) setPaint(layer, "line-color", activeTheme.boundary);
 }
@@ -358,7 +362,23 @@ function recolorRoads(layer) {
     );
     return;
   }
-  if (id.includes("secondary") || id.includes("link")) {
+  if (id.includes("link") || id.includes("ramp")) {
+    // Ramps stay the highway color so a junction reads as one road,
+    // not a thin side street peeling off the interstate.
+    paintRoad(
+      layer,
+      activeTheme.motorway,
+      activeTheme.motorwayCasing,
+      id.includes("casing") ? "motorwayCasing" : "motorway"
+    );
+    if (layer.paint?.["line-width"]) setPaint(layer, "line-width", scaleWidth(layer.paint["line-width"], 0.72));
+    return;
+  }
+  if (id.startsWith("bridge_") && id.includes("casing")) {
+    setPaint(layer, "line-color", activeTheme.motorwayCasing);
+    setPaint(layer, "line-opacity", 0.95);
+  }
+  if (id.includes("secondary")) {
     paintRoad(
       layer,
       activeTheme.secondary,
