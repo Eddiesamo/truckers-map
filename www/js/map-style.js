@@ -85,6 +85,25 @@ export function darkPlaceholderStyle() {
   };
 }
 
+export function satelliteStyle(tileUrl, attribution) {
+  return {
+    version: 8,
+    sources: {
+      satellite: {
+        type: "raster",
+        tiles: [tileUrl],
+        tileSize: 256,
+        attribution,
+        maxzoom: 19,
+      },
+    },
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": "#1b242c" } },
+      { id: "satellite", type: "raster", source: "satellite" },
+    ],
+  };
+}
+
 export function rasterFallbackStyle(tileUrl, attribution) {
   return {
     version: 8,

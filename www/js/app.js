@@ -31,6 +31,8 @@ const layersDrawer = document.querySelector("#layers-drawer");
 const quickFilters = document.querySelector("#quick-filters");
 const routeStops = document.querySelector("#route-stops");
 const routeStopList = document.querySelector("#route-stop-list");
+const basemapMapButton = document.querySelector("#basemap-map");
+const basemapSatelliteButton = document.querySelector("#basemap-satellite");
 
 const state = {
   layers: loadLayers(),
@@ -64,6 +66,10 @@ const nav = createNavUi({
 
 buildLayerButtons();
 buildQuickFilters();
+buildBasemapTabs();
+map.on("style", () => {
+  draw();
+});
 map.on("moveend", scheduleRefresh);
 map.on("click", () => {
   hideSearchResults();
@@ -201,6 +207,31 @@ function buildQuickFilters() {
     });
   }
   paintQuickFilters();
+}
+
+function loadBasemap() {
+  return localStorage.getItem("truckers-map-basemap") === "satellite" ? "satellite" : "map";
+}
+
+function paintBasemapTabs() {
+  const satellite = map.getBasemap?.() === "satellite";
+  basemapMapButton.setAttribute("aria-selected", String(!satellite));
+  basemapSatelliteButton.setAttribute("aria-selected", String(satellite));
+  basemapMapButton.classList.toggle("is-on", !satellite);
+  basemapSatelliteButton.classList.toggle("is-on", satellite);
+}
+
+function setBasemap(mode) {
+  map.setBasemap?.(mode);
+  localStorage.setItem("truckers-map-basemap", mode === "satellite" ? "satellite" : "map");
+  paintBasemapTabs();
+}
+
+function buildBasemapTabs() {
+  basemapMapButton.addEventListener("click", () => setBasemap("map"));
+  basemapSatelliteButton.addEventListener("click", () => setBasemap("satellite"));
+  if (loadBasemap() === "satellite") map.setBasemap?.("satellite");
+  paintBasemapTabs();
 }
 
 function paintQuickFilters() {
