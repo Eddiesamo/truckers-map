@@ -443,7 +443,7 @@ body.nav-mode .layers-drawer {
   border-radius: var(--radius);
   padding: 16px 16px 12px;
   box-shadow: var(--shadow);
-  max-height: min(48vh, 440px);
+  max-height: min(68vh, 620px);
   overflow: auto;
 }
 
@@ -523,7 +523,7 @@ body.nav-mode .layers-drawer {
   z-index: 760;
   left: 12px;
   bottom: calc(92px + env(safe-area-inset-bottom));
-  width: min(280px, calc(100% - 24px));
+  width: min(360px, calc(100% - 24px));
   padding: 10px;
   border-radius: 14px;
   background: rgba(12, 18, 24, 0.94);
@@ -537,11 +537,10 @@ body.nav-mode .layers-drawer {
 }
 
 .nearby-stops button {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  gap: 2px;
   width: 100%;
-  min-height: 48px;
+  min-height: 56px;
   margin-top: 6px;
   padding: 8px 10px;
   border: 0;
@@ -549,6 +548,12 @@ body.nav-mode .layers-drawer {
   background: #243140;
   color: #fff;
   text-align: left;
+}
+
+.nearby-stops button span {
+  color: #b7c3d0;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 body.route-open .nearby-stops,
@@ -583,6 +588,84 @@ body.night-map #map {
   background: #1b2430;
 }
 
+.scale-alert {
+  position: absolute;
+  z-index: 910;
+  left: 12px;
+  right: 12px;
+  top: calc(168px + env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(12, 18, 24, 0.96);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.scale-alert p { margin: 0; font-weight: 800; }
+.scale-alert strong { color: #86efac; font-size: 22px; }
+.scale-alert.is-closed strong { color: #fecaca; }
+.scale-alert-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scale-alert button,
+.details-scale button,
+.details-report button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 800;
+}
+#scale-open, #details-scale-open { background: #14532d; color: #dcfce7; }
+#scale-closed, #details-scale-closed { background: #7f1d1d; color: #fff7ed; }
+
+.details-report,
+.details-scale {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.details-report {
+  grid-template-columns: 1fr 1fr;
+}
+
+.details-report select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #0f151b;
+  color: var(--text);
+}
+
+.details-report label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.details-report input {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #0f151b;
+  color: var(--text);
+}
+
+.details-report button { grid-column: 1 / -1; background: var(--amber); color: #1a1202; }
+.details-scale { grid-template-columns: 1fr 1fr 1fr; align-items: center; }
+.details-scale strong { font-size: 22px; color: #86efac; }
+.details-scale.is-closed strong { color: #fecaca; }
+
+body.nav-mode .scale-alert {
+  top: calc(250px + env(safe-area-inset-top));
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -602,6 +685,7 @@ body.night-map #map {
 
 .directions {
   display: grid;
+  grid-template-columns: 1fr auto;
   gap: 8px;
   margin-top: 14px;
 }
@@ -671,8 +755,8 @@ input:focus-visible {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 2px solid #0b1116;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  border: 3px solid #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
 .pin svg { width: 24px; height: 24px; display: block; }
@@ -1204,6 +1288,44 @@ body.nav-mode .truck-panel {
   color: #fff;
 }
 
+#truck-chip {
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 12px;
+  padding: 0 12px;
+  background: #243140;
+  color: #fff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.details-distance {
+  margin: 8px 0 0;
+  color: var(--cyan);
+  font-weight: 800;
+}
+
+#details-save {
+  background: #243140;
+  color: #fff;
+}
+
+#details-save[aria-pressed="true"] {
+  background: #14532d;
+  color: #dcfce7;
+}
+
+.nav-banner.is-arrived .nav-maneuver {
+  background: #14532d;
+  color: #ecfdf3;
+  border-color: #166534;
+}
+
+.nav-banner.is-arrived .nav-icon {
+  background: #052e16;
+  color: #86efac;
+}
+
 .nav-bar {
   position: absolute;
   z-index: 900;
@@ -1364,7 +1486,10 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
 }
 
 @media (max-width: 640px) {
+  .brand-text { display: none; }
   .tagline { display: none; }
+  #truck-btn { display: none; }
+  .topbar { gap: 8px; padding: 8px; }
   .layers { grid-template-columns: 1fr 1fr; }
   .leaflet-top.leaflet-right {
     top: calc(300px + env(safe-area-inset-top));
@@ -1383,7 +1508,8 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   #directions-btn { padding: 0 10px; }
   #search-form { flex-wrap: wrap; }
   #search-input { flex: 1 1 100%; }
-  #search-submit { flex: 1 1 auto; }
+  #search-submit { display: none; }
+  #truck-chip { flex: 1 1 auto; }
   body.route-open .leaflet-top.leaflet-right,
   body.route-open .maplibregl-ctrl-top-right { display: none; }
   .nav-banner { grid-template-columns: 1fr; gap: 6px; }

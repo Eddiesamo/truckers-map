@@ -24,7 +24,12 @@ import {
 import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
-import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute } from "./places.js";
+import { areaDieselPrice, loadDieselPrices } from "./diesel.js";
+import { isFavorite, loadFavorites, toggleFavorite } from "./favorites.js";
+import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute, showerLabel } from "./places.js";
+import { dieselLabel, parkingLabel, saveReport, scaleStatus } from "./reports.js";
+import { nearbyScales, passByUpdate } from "./scales.js";
+import { formatProfileSummary, loadTruckProfile } from "./truck-profile.js";
 import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
 
 const statusEl = document.querySelector("#status");
@@ -48,6 +53,14 @@ const themeDayButton = document.querySelector("#theme-day");
 const themeNightButton = document.querySelector("#theme-night");
 const navStops = document.querySelector("#nav-stops");
 const navStopList = document.querySelector("#nav-stop-list");
+const truckChip = document.querySelector("#truck-chip");
+const scaleAlert = document.querySelector("#scale-alert");
+const scaleAlertTitle = document.querySelector("#scale-alert-title");
+const scaleAlertStatus = document.querySelector("#scale-alert-status");
+const scaleOpenButton = document.querySelector("#scale-open");
+const scaleClosedButton = document.querySelector("#scale-closed");
+const scalePass = new Map();
+let activeScale = null;
 
 const state = {
   layers: loadLayers(),
@@ -81,6 +94,8 @@ const nav = createNavUi({
   },
   onNavFix() {
     paintNavStops(nav.currentRoute?.());
+    const fix = nav.driverFix?.();
+    if (fix) checkScales(fix);
   },
 });
 
@@ -117,7 +132,15 @@ searchInput.addEventListener("input", onSearchInput);
 searchInput.addEventListener("keydown", onSearchKey);
 searchInput.addEventListener("focus", () => {
   if (searchInput.value.trim().length >= 2) onSearchInput();
+  else showSavedPlaces();
 });
+truckChip?.addEventListener("click", () => {
+  document.querySelector("#truck-btn")?.click();
+});
+document.querySelector("#truck-save")?.addEventListener("click", () => {
+  setTimeout(paintTruckChip, 0);
+});
+paintTruckChip();
 function centerOnDriver() {
   if (nav.isNavigating()) return;
   setStatus("Finding your location…");
@@ -130,6 +153,8 @@ function centerOnDriver() {
       state.driver = fix;
       nav.rememberLocation?.(fix);
       paintNearbyStops();
+      checkScales(fix);
+      watchDriver();
     },
   });
 }
@@ -148,7 +173,13 @@ function paintNearbyStops() {
     const name = hit.place.tags.name || hit.place.tags.brand || "Truck stop";
     button.innerHTML = `<strong></strong><span></span>`;
     button.querySelector("strong").textContent = name;
-    button.querySelector("span").textContent = formatDistance(hit.meters);
+    const live = liveStopInfo(hit.place);
+    button.querySelector("span").textContent = [
+      formatDistance(hit.meters),
+      live.diesel || "Diesel price not reported",
+      live.parking || "Parking not reported",
+      live.showers,
+    ].join(" · ");
     button.addEventListener("click", () => selectFeature(hit.place));
     nearbyStopList.appendChild(button);
   }
@@ -536,18 +567,170 @@ function selectFeature(place) {
   hideSearchResults();
   nav.closePlanner?.();
   state.selectedId = place.id;
+  if (nearbyStops) nearbyStops.hidden = true;
   draw();
+  const origin = state.driver || nav.driverFix?.();
+  const live = withLiveInfo(place);
   showDetails(
-    place,
+    live,
     () => {
       state.selectedId = null;
       draw();
+      paintNearbyStops();
     },
     (selected) => {
       nav.navigateToPlace(selected);
+    },
+    {
+      distanceText: origin ? `${formatDistance(metersBetween(origin, place))} away` : "",
+      saved: isFavorite(place),
+      dieselPrice: live.report?.dieselPrice || "",
+      parkingSpaces: live.report?.parkingSpaces || "",
+      showers: live.report?.showers || "",
+      scaleStatus: live.scaleStatus,
+      onSave(selected) {
+        toggleFavorite({
+          id: selected.id,
+          lat: selected.lat,
+          lon: selected.lon,
+          label: formatPlace(selected).title,
+          tags: selected.tags,
+          category: selected.category,
+        });
+        selectFeature(place);
+      },
+      onReport(selected, values) {
+        const patch = {};
+        const diesel = Number(values.dieselPrice);
+        const parking = Number(values.parkingSpaces);
+        if (Number.isFinite(diesel) && diesel > 0) patch.dieselPrice = diesel;
+        if (Number.isFinite(parking) && parking >= 0 && values.parkingSpaces !== "") patch.parkingSpaces = parking;
+        if (values.showers === "yes" || values.showers === "no") patch.showers = values.showers;
+        saveReport(place.id, patch);
+        paintNearbyStops();
+        selectFeature(place);
+      },
+      onScale(selected, status) {
+        markScale(place, status);
+        selectFeature(place);
+      },
     }
   );
 }
+
+function withLiveInfo(place) {
+  const merged = mergeNearbyTags(place);
+  const report = loadReportSafe(place.id);
+  const parking = parkingLabel({ ...merged, category: place.category });
+  const diesel = dieselLabel(merged, areaDieselPrice(merged));
+  const showers = report?.showers === "yes" ? "Showers" : report?.showers === "no" ? "No showers" : showerLabel(merged.tags);
+  const scale = place.category === "weigh_station" ? scaleStatus(place.id).status : "";
+  return {
+    ...merged,
+    report,
+    scaleStatus: scale,
+    tags: {
+      ...merged.tags,
+      parking_label: parking,
+      diesel_label: diesel.text,
+      shower_label: showers,
+    },
+  };
+}
+
+function liveStopInfo(place) {
+  const live = withLiveInfo(place);
+  return {
+    diesel: live.tags.diesel_label,
+    parking: live.tags.parking_label,
+    showers: live.tags.shower_label || "Showers not tagged",
+  };
+}
+
+function mergeNearbyTags(place) {
+  const live = state.places.find((other) => other.category === place.category && metersBetween(other, place) < 140);
+  if (!live) return place;
+  return { ...place, tags: { ...place.tags, ...live.tags } };
+}
+
+function loadReportSafe(id) {
+  try {
+    return JSON.parse(localStorage.getItem("truckers-map-driver-reports") || "{}")[id] || null;
+  } catch {
+    return null;
+  }
+}
+
+let driverWatchId = null;
+
+function watchDriver() {
+  if (driverWatchId != null || !navigator.geolocation) return;
+  driverWatchId = navigator.geolocation.watchPosition(
+    (position) => {
+      const fix = { lat: position.coords.latitude, lon: position.coords.longitude };
+      state.driver = fix;
+      nav.rememberLocation?.(fix);
+      checkScales(fix);
+    },
+    () => {},
+    { enableHighAccuracy: false, maximumAge: 15000, timeout: 20000 }
+  );
+}
+
+function checkScales(fix) {
+  const stations = [...state.places, ...visiblePlaces()].filter((place) => place.category === "weigh_station");
+  const nearby = nearbyScales(stations, fix);
+  const seen = new Set();
+  for (const hit of nearby) {
+    seen.add(hit.place.id);
+    const update = passByUpdate(scalePass, hit.place, hit.meters);
+    if (update.action === "show") showScaleAlert(hit.place);
+    if (update.action === "left-open") markScale(hit.place, "open");
+  }
+  for (const [id, record] of [...scalePass.entries()]) {
+    if (seen.has(id) || !record.inside) continue;
+    const place = stations.find((item) => item.id === id);
+    if (!place) continue;
+    const update = passByUpdate(scalePass, place, metersBetween(fix, place));
+    if (update.action === "left-open") markScale(place, "open");
+  }
+  if (activeScale && metersBetween(fix, activeScale) > 1000) hideScaleAlert();
+}
+
+function showScaleAlert(place) {
+  if (!scaleAlert) return;
+  activeScale = place;
+  const status = scaleStatus(place.id).status;
+  scaleAlert.hidden = false;
+  scaleAlert.classList.toggle("is-closed", status === "closed");
+  scaleAlertTitle.textContent = formatPlace(place).title || "Weigh station";
+  scaleAlertStatus.textContent = status === "closed" ? "CLOSED" : "OPEN";
+}
+
+function hideScaleAlert() {
+  if (scaleAlert) scaleAlert.hidden = true;
+  activeScale = null;
+}
+
+function markScale(place, status) {
+  saveReport(place.id, { scale: status });
+  const record = scalePass.get(place.id);
+  if (record && status === "closed") record.closedTapped = true;
+  if (activeScale?.id === place.id) showScaleAlert(place);
+}
+
+scaleOpenButton?.addEventListener("click", () => {
+  if (activeScale) markScale(activeScale, "open");
+});
+scaleClosedButton?.addEventListener("click", () => {
+  if (activeScale) markScale(activeScale, "closed");
+});
+loadDieselPrices()
+  .then(() => {
+    paintNearbyStops();
+    draw();
+  })
+  .catch(() => {});
 
 function draw() {
   renderMarkers(markers, visiblePlaces(), state.selectedId, selectFeature);
@@ -632,6 +815,34 @@ function searchBias() {
 
 function localSuggestions(query) {
   return localStopSuggestions(query, truckStopCatalog(), state.driver || nav.driverFix?.(), 4);
+}
+
+function paintTruckChip() {
+  if (!truckChip) return;
+  const truck = loadTruckProfile();
+  truckChip.textContent = `${truck.heightFt}'${truck.heightIn}" · ${Math.round(truck.weightLb).toLocaleString()} lb`;
+  truckChip.title = formatProfileSummary(truck);
+}
+
+function showSavedPlaces() {
+  const favorites = loadFavorites();
+  let recents = [];
+  try {
+    recents = JSON.parse(localStorage.getItem("truckers-map-recents")) || [];
+  } catch {
+    recents = [];
+  }
+  const rows = [
+    ...favorites.map((item) => ({ ...item, subtitle: "Saved" })),
+    ...recents
+      .filter((item) => item?.label && Number.isFinite(item.lat))
+      .map((item) => ({ ...item, title: item.label, subtitle: "Recent" })),
+  ];
+  if (!rows.length) {
+    hideSearchResults();
+    return;
+  }
+  showSearchResults(rows.slice(0, 6), "");
 }
 
 function onSearchInput() {

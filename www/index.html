@@ -36,6 +36,7 @@
         <button type="submit" id="search-submit" aria-label="Search">Search</button>
         <button type="button" id="directions-btn" aria-expanded="false" aria-controls="route-panel">Directions</button>
         <button type="button" id="truck-btn" aria-expanded="false" aria-controls="truck-panel">Truck</button>
+        <button type="button" id="truck-chip" aria-controls="truck-panel">13'6" · 80,000 lb</button>
         <button type="button" id="locate-btn" aria-label="Find my location">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"></circle>
@@ -191,6 +192,15 @@
       <div class="layers" id="layer-toggles" role="group" aria-label="Truck layers"></div>
     </div>
 
+    <section id="scale-alert" class="scale-alert" hidden aria-live="polite">
+      <p id="scale-alert-title">Weigh station</p>
+      <strong id="scale-alert-status">OPEN</strong>
+      <div class="scale-alert-actions">
+        <button type="button" id="scale-open">Open</button>
+        <button type="button" id="scale-closed">Closed</button>
+      </div>
+    </section>
+
     <section id="nav-stops" class="nav-stops" hidden aria-label="Truck stops along this route">
       <p>Next truck stops</p>
       <div id="nav-stop-list"></div>
@@ -253,11 +263,34 @@
         <ul id="details-amenities" class="amenities" hidden></ul>
         <ul id="details-facts" class="facts"></ul>
         <p id="details-empty" class="muted"></p>
+        <p id="details-distance" class="details-distance" hidden></p>
         <div class="directions" id="details-directions">
           <button type="button" id="details-navigate">Start</button>
+          <button type="button" id="details-save">Save</button>
+        </div>
+        <form id="details-report" class="details-report" hidden>
+          <label>Diesel price
+            <input id="report-diesel" type="number" min="1" max="12" step="0.01" inputmode="decimal" placeholder="4.59">
+          </label>
+          <label>Truck spaces
+            <input id="report-parking" type="number" min="0" max="800" step="1" inputmode="numeric" placeholder="80">
+          </label>
+          <label>Showers
+            <select id="report-showers">
+              <option value="">Not reported</option>
+              <option value="yes">Showers</option>
+              <option value="no">No showers</option>
+            </select>
+          </label>
+          <button type="submit">Update stop</button>
+        </form>
+        <div id="details-scale" class="details-scale" hidden>
+          <strong id="details-scale-status">OPEN</strong>
+          <button type="button" id="details-scale-open">Open</button>
+          <button type="button" id="details-scale-closed">Closed</button>
         </div>
         <div id="details-links" class="text-links"></div>
-        <p class="source">Map data from OpenStreetMap. A missing detail usually means it was never tagged.</p>
+        <p class="source">Map data from OpenStreetMap. A missing detail usually means it was never tagged. <a href="./privacy.html">Privacy</a></p>
       </div>
     </section>
   </div>
