@@ -6,7 +6,7 @@
 // After you edit the app, change CACHE below. Phones drop the old
 // files and download the new ones on the next visit.
 
-const CACHE = "truckers-map-shell-v34";
+const CACHE = "truckers-map-shell-v38";
 const TILE_CACHE = "truckers-map-tiles-v1";
 const TILE_LIMIT = 500;
 
@@ -27,6 +27,7 @@ const SHELL = [
   "./js/diesel.js",
   "./js/reports.js",
   "./js/scales.js",
+  "./js/brands.js",
   "./js/map-style.js",
   "./js/map.js",
   "./js/nav.js",

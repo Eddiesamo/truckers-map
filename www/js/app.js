@@ -108,7 +108,11 @@ map.on("style", () => {
 map.on("moveend", () => {
   draw();
   updateStatus();
+  paintNearbyStops();
   scheduleRefresh();
+});
+map.on("zoomend", () => {
+  paintNearbyStops();
 });
 map.on("click", () => {
   hideSearchResults();
@@ -161,7 +165,7 @@ function centerOnDriver() {
 
 function paintNearbyStops() {
   if (!nearbyStops || !nearbyStopList) return;
-  if (!state.driver || nav.isNavigating()) {
+  if (!state.driver || nav.isNavigating() || map.getZoom() < 9) {
     nearbyStops.hidden = true;
     return;
   }
