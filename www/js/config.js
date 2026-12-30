@@ -134,6 +134,13 @@ export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+// Free satellite pictures, no API key. Esri asks apps to show this credit.
+export const SATELLITE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+export const SATELLITE_ATTRIBUTION =
+  "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+
 // How close two dots of the same kind must be before we treat
 // them as one place. Truck stops are often mapped twice: a big
 // services area plus a fuel node in the middle of it.

@@ -10,6 +10,8 @@ import {
   MAPLIBRE_STYLE_URL,
   NAV_POV_PITCH,
   NAV_POV_ZOOM,
+  SATELLITE_ATTRIBUTION,
+  SATELLITE_URL,
   TILE_ATTRIBUTION,
   TILE_URL,
 } from "./config.js";
@@ -19,6 +21,7 @@ import {
   applyCommercialGpsStyle,
   darkPlaceholderStyle,
   rasterFallbackStyle,
+  satelliteStyle,
   ROUTE_STYLE,
   ROUTE_WIDTHS,
 } from "./map-style.js";
@@ -99,10 +102,14 @@ async function createMapLibreMap(element, view) {
   const listeners = { moveend: [], click: [], dragstart: [], zoomend: [], locationerror: [] };
   let style = darkPlaceholderStyle();
   let rasterFallback = false;
+  let roadStyle = null;
+  let basemap = "map";
   try {
     style = await loadCommercialStyle();
+    roadStyle = style;
   } catch {
     style = rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION);
+    roadStyle = style;
     rasterFallback = true;
   }
 
@@ -144,11 +151,20 @@ async function createMapLibreMap(element, view) {
     for (const fn of listeners[name] || []) fn(payload);
   }
 
-  gl.on("load", () => {
+  function markStyleReady() {
     ready = true;
     pending.splice(0).forEach((fn) => fn());
+    emit("style");
     emit("moveend");
-  });
+  }
+  gl.on("load", markStyleReady);
+  function restoreAfterStyle() {
+    // This MapLibre build does not always fire style.load after
+    // setStyle(). Wait until the new pictures are ready, then put
+    // the route and hazard layers back.
+    if (gl.isStyleLoaded()) markStyleReady();
+    else gl.once("idle", restoreAfterStyle);
+  }
   gl.on("moveend", (event) => emit("moveend", event));
   gl.on("click", (event) => emit("click", event));
   gl.on("dragstart", (event) => emit("dragstart", event));
@@ -175,6 +191,37 @@ async function createMapLibreMap(element, view) {
     },
     getZoom() {
       return gl.getZoom();
+    },
+    getBasemap() {
+      return basemap;
+    },
+    setBasemap(mode) {
+      const next = mode === "satellite" ? "satellite" : "map";
+      if (next === basemap) return;
+      basemap = next;
+      ready = false;
+      if (next === "satellite") {
+        gl.setStyle(satelliteStyle(SATELLITE_URL, SATELLITE_ATTRIBUTION));
+        restoreAfterStyle();
+        return;
+      }
+      // MapLibre mutates the style object it is given. Reload the
+      // commercial road style so Map comes back light, not the raw
+      // Liberty colors.
+      loadCommercialStyle()
+        .then((fresh) => {
+          roadStyle = fresh;
+          if (basemap === "map") {
+            gl.setStyle(fresh);
+            restoreAfterStyle();
+          }
+        })
+        .catch(() => {
+          if (basemap === "map") {
+            gl.setStyle(roadStyle || rasterFallbackStyle(TILE_URL, TILE_ATTRIBUTION));
+            restoreAfterStyle();
+          }
+        });
     },
     getPitch() {
       return gl.getPitch();
@@ -394,6 +441,7 @@ function createGlHazardLayer(gl, whenReady) {
 
   function ensureLayers() {
     if (gl.getSource("restricted-roads")) return;
+    clickBound = false;
     gl.addSource("restricted-roads", {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
@@ -590,7 +638,19 @@ function createGlRouteLayer(gl, whenReady, api) {
     };
   }
 
-  return {
+  let lastDriver = null;
+  api.on("style", () => {
+    if (routeCoords.length) {
+      whenReady(() => {
+        ensureLayers();
+        gl.getSource("route-line").setData(lineData(routeCoords));
+        addEnds(routeCoords);
+      });
+    }
+    if (lastDriver) layer.setDriver(lastDriver.lat, lastDriver.lon, lastDriver.heading, lastDriver.options);
+  });
+
+  const layer = {
     show(route) {
       routeCoords = route.coordinates || [];
       whenReady(() => {
@@ -614,8 +674,10 @@ function createGlRouteLayer(gl, whenReady, api) {
       this.hideDriver();
     },
     setDriver(lat, lon, heading, options = {}) {
+      lastDriver = { lat, lon, heading, options };
       whenReady(() => {
         const pov = Boolean(options.pov);
+        if (driver && !driver.getElement()?.isConnected) driver = null;
         if (!driver) {
           const el = document.createElement("div");
           el.className = "driver-marker";
@@ -661,12 +723,14 @@ function createGlRouteLayer(gl, whenReady, api) {
       });
     },
     hideDriver() {
+      lastDriver = null;
       if (!driver) return;
       driver.remove();
       driver = null;
       api.stopFollow();
     },
   };
+  return layer;
 }
 
 function createLeafletMap(element, view) {
@@ -679,7 +743,8 @@ function createLeafletMap(element, view) {
     minZoom: 4,
     maxZoom: 19,
   });
-  L.tileLayer(TILE_URL, {
+  let basemap = "map";
+  let tiles = L.tileLayer(TILE_URL, {
     maxZoom: 19,
     attribution: TILE_ATTRIBUTION,
   }).addTo(map);
@@ -689,6 +754,19 @@ function createLeafletMap(element, view) {
   const api = {
     engine: "leaflet",
     supports3d: false,
+    getBasemap() {
+      return basemap;
+    },
+    setBasemap(mode) {
+      const next = mode === "satellite" ? "satellite" : "map";
+      if (next === basemap) return;
+      basemap = next;
+      map.removeLayer(tiles);
+      tiles = L.tileLayer(next === "satellite" ? SATELLITE_URL : TILE_URL, {
+        maxZoom: 19,
+        attribution: next === "satellite" ? SATELLITE_ATTRIBUTION : TILE_ATTRIBUTION,
+      }).addTo(map);
+    },
     on(name, fn) {
       map.on(name, fn);
       return api;

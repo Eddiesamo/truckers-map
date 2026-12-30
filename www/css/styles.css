@@ -279,6 +279,27 @@ body.nav-mode .layers-drawer {
   text-transform: uppercase;
 }
 
+.basemap-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.basemap-tabs button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #243140;
+  color: #fff;
+  font-weight: 800;
+}
+
+.basemap-tabs button.is-on {
+  background: var(--cyan);
+  color: #042028;
+}
+
 .layers {
   display: grid;
   grid-template-columns: 1fr 1fr;
