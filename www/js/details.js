@@ -12,8 +12,6 @@ const address = document.querySelector("#details-address");
 const warning = document.querySelector("#details-warning");
 const facts = document.querySelector("#details-facts");
 const emptyNote = document.querySelector("#details-empty");
-const google = document.querySelector("#details-google");
-const apple = document.querySelector("#details-apple");
 const navigateButton = document.querySelector("#details-navigate");
 const directions = document.querySelector("#details-directions");
 const links = document.querySelector("#details-links");
@@ -55,8 +53,6 @@ export function showDetails(place, closeHandler, navigateHandler) {
   emptyNote.textContent = info.emptyNote;
   emptyNote.hidden = !info.emptyNote;
 
-  google.href = info.googleUrl;
-  apple.href = info.appleUrl;
   directions.hidden = false;
   navigateButton.hidden = !info.canNavigate;
   directions.classList.toggle("is-hazard", !info.canNavigate);
@@ -64,7 +60,6 @@ export function showDetails(place, closeHandler, navigateHandler) {
   links.replaceChildren();
   addLink(links, phoneHref(info.phone), info.phone);
   addLink(links, info.website, "Website");
-  addLink(links, info.osmUrl, "OpenStreetMap data");
 
   root.hidden = false;
 }

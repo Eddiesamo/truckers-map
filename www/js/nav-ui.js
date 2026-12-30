@@ -78,15 +78,15 @@ export function createNavUi(options) {
   const destInput = document.querySelector("#route-dest");
   const recentsBox = document.querySelector("#route-recents");
   const recentsList = document.querySelector("#route-recent-list");
-  const startGpsButton = document.querySelector("#route-start-gps");
   const planButton = document.querySelector("#route-plan");
+  const addStopButton = document.querySelector("#route-add-stop");
+  const stopFields = document.querySelector("#route-stop-fields");
   const clearButton = document.querySelector("#route-clear");
   const summary = document.querySelector("#route-summary");
   const disclaimer = document.querySelector("#route-disclaimer");
   const stepsToggle = document.querySelector("#route-steps-toggle");
   const stepsList = document.querySelector("#route-steps");
   const startNavButton = document.querySelector("#route-start-nav");
-  const simulateButton = document.querySelector("#route-simulate");
   const routeError = document.querySelector("#route-error");
   const banner = document.querySelector("#nav-banner");
   const navIcon = document.querySelector("#nav-icon");
@@ -192,11 +192,11 @@ export function createNavUi(options) {
     }
     setStatus("Truck profile saved. New routes will use these limits.");
   });
-  startGpsButton.addEventListener("click", () => {
-    useCurrentLocationAsStart();
+  addStopButton.addEventListener("click", () => {
+    addStopField();
   });
   planButton.addEventListener("click", () => {
-    planFromInputs();
+    startTrip();
   });
   for (const input of [startInput, destInput]) {
     input.addEventListener("focus", () => {
@@ -205,7 +205,7 @@ export function createNavUi(options) {
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        planFromInputs();
+        startTrip();
       }
     });
   }
@@ -219,7 +219,6 @@ export function createNavUi(options) {
     stepsToggle.textContent = open ? "Hide turns" : "Show turns";
   });
   startNavButton.addEventListener("click", () => startNavigation(false));
-  simulateButton.addEventListener("click", () => startNavigation(true));
   overviewButton.addEventListener("click", () => {
     setTruckPanelOpen(false);
     if (state.camera === "overview") enterCloseView();
@@ -378,7 +377,7 @@ export function createNavUi(options) {
     panel.hidden = false;
     document.body.classList.add("route-open");
     directionsButton.setAttribute("aria-expanded", "true");
-    if (!startInput.value) startInput.value = "Current location";
+    startInput.value = "Current location";
     if (!state.start) useCurrentLocationAsStart({ quiet: true });
     paintRecents();
   }
@@ -398,7 +397,7 @@ export function createNavUi(options) {
   async function useCurrentLocationAsStart({ quiet } = {}) {
     startInput.value = "Current location";
     if (!navigator.geolocation) {
-      if (!quiet) setRouteError("This browser cannot share a location. Type a start city.");
+      if (!quiet) setRouteError("Turn on location to start.");
       return null;
     }
     if (!quiet) setStatus("Finding your location…");
@@ -408,7 +407,7 @@ export function createNavUi(options) {
       if (!quiet) setStatus("Start set to your location.");
       return state.start;
     } catch {
-      if (!quiet) setRouteError("Location is unavailable. Type a start city or address.");
+      if (!quiet) setRouteError("Turn on location to start.");
       return null;
     }
   }
@@ -442,6 +441,35 @@ export function createNavUi(options) {
     return { lat: best.lat, lon: best.lon, label: best.label };
   }
 
+  function addStopField(value = "") {
+    if (!stopFields || stopFields.children.length >= 5) return;
+    const row = document.createElement("label");
+    row.className = "route-stop-row";
+    row.innerHTML = `Stop <span class="route-input-row"><input type="text" placeholder="City, address, or a stop" autocomplete="off"><button type="button">Remove</button></span>`;
+    const input = row.querySelector("input");
+    input.value = value;
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        startTrip();
+      }
+    });
+    row.querySelector("button").addEventListener("click", () => row.remove());
+    stopFields.appendChild(row);
+    input.focus();
+  }
+
+  async function readStops() {
+    const stops = [];
+    for (const input of stopFields?.querySelectorAll("input") || []) {
+      const stop = await resolveEndpoint(input.value, null);
+      if (!stop) throw new Error("Fill in each stop, or remove the empty one.");
+      input.value = stop.label || input.value;
+      stops.push(stop);
+    }
+    return stops;
+  }
+
   async function planFromInputs() {
     hideDetails();
     setRouteError("");
@@ -449,27 +477,36 @@ export function createNavUi(options) {
     planButton.disabled = true;
     setStatus("Getting directions…");
     try {
-      const start = await resolveEndpoint(startInput.value, state.start);
+      const start = await useCurrentLocationAsStart();
+      const stops = await readStops();
       const end = await resolveEndpoint(destInput.value, state.end);
-      if (!start) throw new Error("Set a start: your location, or a city or address.");
-      if (!end) throw new Error("Set a destination: a city, an address, or Navigate here on a stop.");
+      if (!start) throw new Error("Turn on location to start.");
+      if (!end) throw new Error("Set a destination: a city, an address, or a stop.");
       state.start = start;
       state.end = end;
-      startInput.value = start.label || startInput.value;
+      state.stops = stops;
+      startInput.value = "Current location";
       destInput.value = end.label || destInput.value;
-      await loadRoute(start, end);
+      await loadRoute(start, end, stops);
+      return true;
     } catch (error) {
       setRouteError(error.message || "Could not get directions.");
       setStatus(error.message || "Could not get directions.");
+      return false;
     } finally {
       state.planning = false;
       planButton.disabled = false;
     }
   }
 
-  async function loadRoute(start, end) {
+  async function startTrip() {
+    const planned = await planFromInputs();
+    if (planned && state.route) await startNavigation(false);
+  }
+
+  async function loadRoute(start, end, stops = []) {
     const token = ++state.planToken;
-    const route = await fetchRoute(start, end, { truckProfile: state.truck });
+    const route = await fetchRoute(start, end, { truckProfile: state.truck, stops });
     if (token !== state.planToken) return;
     state.route = route;
     state.constructionZones = [];
@@ -522,7 +559,6 @@ export function createNavUi(options) {
     routeProfile.textContent = formatProfileSummary(state.truck);
     paintRouteWarnings(state.routeWarnings);
     startNavButton.hidden = false;
-    simulateButton.hidden = false;
     clearButton.hidden = false;
     stepsToggle.hidden = false;
     stepsList.replaceChildren();
@@ -556,8 +592,8 @@ export function createNavUi(options) {
     onRouteChange?.(null);
     summary.hidden = true;
     startNavButton.hidden = true;
-    simulateButton.hidden = true;
     clearButton.hidden = true;
+    stopFields?.replaceChildren();
     stepsToggle.hidden = true;
     stepsList.hidden = true;
     stepsList.replaceChildren();
@@ -572,16 +608,8 @@ export function createNavUi(options) {
     const title = place.label || place.tags?.name || place.tags?.brand || place.tags?.operator || "Selected place";
     state.end = { lat: place.lat, lon: place.lon, label: title };
     destInput.value = title;
-    // Navigate here should start from the truck when GPS is available,
-    // even if an earlier A-to-B trip used a typed city.
-    const gps = await useCurrentLocationAsStart({ quiet: true });
-    if (!gps && !state.start) {
-      setRouteError("Turn on location, or type a start city, then Get directions.");
-      return;
-    }
-    if (gps) startInput.value = "Current location";
-    else startInput.value = state.start?.label || startInput.value || "Current location";
-    await planFromInputs();
+    stopFields?.replaceChildren();
+    await startTrip();
   }
 
   async function startNavigation(simulate) {
@@ -617,8 +645,8 @@ export function createNavUi(options) {
     }
 
     if (!navigator.geolocation) {
-      setStatus("GPS is not available. Use Simulate to try navigation here.");
-      speak("GPS is not available. Use Simulate to try navigation.");
+      setStatus("Turn on location to start.");
+      speak("Turn on location to start.");
       return;
     }
     state.watchId = navigator.geolocation.watchPosition(
@@ -633,7 +661,7 @@ export function createNavUi(options) {
         });
       },
       () => {
-        navInstruction.textContent = "Waiting for GPS. You can still use Simulate.";
+        navInstruction.textContent = "Waiting for GPS.";
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
@@ -1039,7 +1067,7 @@ export function createNavUi(options) {
       button.addEventListener("click", () => {
         state.end = recent;
         destInput.value = recent.label;
-        planFromInputs();
+        startTrip();
       });
       recentsList.appendChild(button);
     }

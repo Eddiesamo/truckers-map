@@ -2,13 +2,12 @@
 // the app is willing to ask for data, and which free servers it calls.
 // Place categories live in categories.js, not here.
 
-// South Dallas, between the Pilot on Lancaster Road and the Love's
-// on I-20. Zoom 13 is close enough to load places and wide enough
-// for a phone to show a highway corridor.
+// The map opens on the driver's location. Until that fix arrives,
+// show the whole United States instead of one city.
 export const DEFAULT_VIEW = {
-  lat: 32.645,
-  lng: -96.81,
-  zoom: 13,
+  lat: 39.5,
+  lng: -98.35,
+  zoom: 4,
 };
 
 // Farther out than this, one screen covers too much ground and the

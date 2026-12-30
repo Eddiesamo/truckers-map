@@ -124,22 +124,21 @@
       <div class="route-fields">
         <label>
           Start
-          <span class="route-input-row">
-            <input id="route-start" type="text" placeholder="Current location or city" autocomplete="off">
-            <button type="button" id="route-start-gps">GPS</button>
-          </span>
+          <input id="route-start" type="text" value="Current location" readonly>
         </label>
+        <div id="route-stop-fields" class="route-stop-fields"></div>
         <label>
           Destination
           <input id="route-dest" type="text" placeholder="City, address, or a stop" autocomplete="off">
         </label>
+        <button type="button" id="route-add-stop">Add stop</button>
       </div>
       <div id="route-recents" class="route-recents" hidden>
         <p>Recent</p>
         <div id="route-recent-list"></div>
       </div>
       <div class="route-actions">
-        <button type="button" id="route-plan">Get directions</button>
+        <button type="button" id="route-plan">Start</button>
         <button type="button" id="route-clear" hidden>Clear</button>
       </div>
       <p id="route-error" class="route-error" hidden></p>
@@ -153,8 +152,7 @@
         <p id="route-warnings" class="hazard-warning" hidden></p>
         <p id="route-traffic" class="route-traffic" hidden></p>
         <div class="route-nav-actions">
-          <button type="button" id="route-start-nav" hidden>Start Navigation</button>
-          <button type="button" id="route-simulate" hidden>Try without GPS</button>
+          <button type="button" id="route-start-nav" hidden>Start</button>
         </div>
         <div id="route-stops" class="route-stops" hidden>
           <p>Stops along this route</p>
@@ -239,11 +237,7 @@
         <ul id="details-facts" class="facts"></ul>
         <p id="details-empty" class="muted"></p>
         <div class="directions" id="details-directions">
-          <button type="button" id="details-navigate">Navigate here</button>
-          <div class="directions-apps">
-            <a id="details-google" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>
-            <a id="details-apple" href="#" target="_blank" rel="noopener noreferrer">Apple Maps</a>
-          </div>
+          <button type="button" id="details-navigate">Start</button>
         </div>
         <div id="details-links" class="text-links"></div>
         <p class="source">Map data from OpenStreetMap. A missing detail usually means it was never tagged.</p>

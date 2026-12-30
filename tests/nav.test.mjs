@@ -287,7 +287,8 @@ test("truck profile converts cab units and Valhalla body uses metric limits", ()
   });
   assert.ok(Math.abs(metric.heightM - 4.1148) < 0.01);
   assert.ok(metric.weightTons > 36 && metric.weightTons < 37);
-  const body = buildValhallaBody(dallas, amarillo, metric);
+  const body = buildValhallaBody(dallas, amarillo, metric, [{ lat: 35.2, lon: -101.8 }]);
+  assert.equal(body.locations.length, 3);
   assert.equal(body.costing, "truck");
   assert.equal(body.costing_options.truck.hazmat, true);
   assert.match(formatProfileSummary(metric), /13'6"/);

@@ -24,7 +24,8 @@ import { loadTruckProfile, profileToMetric } from "./truck-profile.js";
 export function buildRouteUrl(start, end, options = {}) {
   const base = String(options.baseUrl || OSRM_URL).replace(/\/$/, "");
   const profile = options.profile || ROUTING_PROFILE;
-  const path = `${Number(start.lon)},${Number(start.lat)};${Number(end.lon)},${Number(end.lat)}`;
+  const points = [start, ...(options.stops || []), end];
+  const path = points.map((point) => `${Number(point.lon)},${Number(point.lat)}`).join(";");
   const url = new URL(`${base}/route/v1/${profile}/${path}`);
   url.searchParams.set("overview", "full");
   url.searchParams.set("geometries", "geojson");
@@ -32,13 +33,11 @@ export function buildRouteUrl(start, end, options = {}) {
   return url.toString();
 }
 
-export function buildValhallaBody(start, end, profile) {
+export function buildValhallaBody(start, end, profile, stops = []) {
   const truck = profileToMetric(profile || loadTruckProfile());
+  const points = [start, ...(stops || []), end];
   return {
-    locations: [
-      { lat: Number(start.lat), lon: Number(start.lon) },
-      { lat: Number(end.lat), lon: Number(end.lon) },
-    ],
+    locations: points.map((point) => ({ lat: Number(point.lat), lon: Number(point.lon) })),
     costing: "truck",
     costing_options: {
       truck: {
@@ -197,21 +196,30 @@ function valhallaManeuver(type) {
 
 export function parseValhallaRoute(payload, start, end) {
   const trip = payload?.trip;
-  const leg = trip?.legs?.[0];
-  if (!trip || trip.status !== 0 || !leg) {
+  const legs = trip?.legs || [];
+  if (!trip || trip.status !== 0 || !legs.length) {
     throw new Error(trip?.status_message || "Could not get a truck route. Try again.");
   }
-  const coordinates = decodePolyline(leg.shape, 6);
+  const coordinates = [];
+  const maneuvers = [];
+  for (const leg of legs) {
+    const piece = decodePolyline(leg.shape, 6);
+    const offset = coordinates.length ? coordinates.length - 1 : 0;
+    coordinates.push(...(coordinates.length ? piece.slice(1) : piece));
+    for (const raw of leg.maneuvers || []) {
+      maneuvers.push({ raw, offset });
+    }
+  }
   if (coordinates.length < 2) {
     throw new Error("The truck routing server returned an empty path.");
   }
-  const steps = (leg.maneuvers || []).map((raw, index) => {
+  const steps = maneuvers.map(({ raw, offset }, index) => {
     const mapped = valhallaManeuver(raw.type);
     const street = streetLabel({
       name: (raw.street_names || []).join(" / "),
       ref: "",
     });
-    const begin = coordinates[raw.begin_shape_index] || coordinates[0];
+    const begin = coordinates[(raw.begin_shape_index || 0) + offset] || coordinates[0];
     const step = {
       index,
       maneuverType: mapped.maneuverType,
@@ -265,7 +273,7 @@ async function fetchValhalla(start, end, options) {
       "Content-Type": "application/json",
       "X-Client-Id": "truckers-map",
     },
-    body: JSON.stringify(buildValhallaBody(start, end, options.truckProfile)),
+    body: JSON.stringify(buildValhallaBody(start, end, options.truckProfile, options.stops)),
     signal: options.signal,
   });
   if (response.status === 429) {
