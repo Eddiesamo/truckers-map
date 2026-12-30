@@ -33,6 +33,13 @@ import { fetchRoute } from "./routing.js";
 import { checkRouteRestrictions } from "./restrictions.js";
 import { lookupSpeedLimit } from "./speedlimit.js";
 import {
+  constructionDelaySeconds,
+  isSlowTraffic,
+  loadRouteConstruction,
+  nextZoneAhead,
+  trafficDelaySeconds,
+} from "./traffic.js";
+import {
   formatProfileSummary,
   loadTruckProfile,
   saveTruckProfile,
@@ -97,6 +104,7 @@ export function createNavUi(options) {
   const navSpeedValue = document.querySelector("#nav-speed-value");
   const routeProfile = document.querySelector("#route-profile");
   const routeWarnings = document.querySelector("#route-warnings");
+  const routeTraffic = document.querySelector("#route-traffic");
   const truckButton = document.querySelector("#truck-btn");
   const truckPanel = document.querySelector("#truck-panel");
   const truckSave = document.querySelector("#truck-save");
@@ -146,6 +154,9 @@ export function createNavUi(options) {
     lastLimitPoint: null,
     limitController: null,
     routeWarnings: [],
+    constructionZones: [],
+    slowHits: 0,
+    spokenTraffic: new Set(),
   };
 
   disclaimer.textContent = ROUTE_DISCLAIMER;
@@ -461,12 +472,28 @@ export function createNavUi(options) {
     const route = await fetchRoute(start, end, { truckProfile: state.truck });
     if (token !== state.planToken) return;
     state.route = route;
+    state.constructionZones = [];
+    state.slowHits = 0;
+    paintRouteTraffic();
     routeLayer.show(route);
     routeLayer.fit();
     paintRoute(route);
     rememberRecent(end);
     onRouteChange?.(route);
     setStatus(`${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`);
+    loadRouteConstruction(route)
+      .then((zones) => {
+        if (token !== state.planToken) return;
+        state.constructionZones = zones;
+        routeLayer.showConstruction?.(zones);
+        paintRouteTraffic();
+      })
+      .catch(() => {
+        if (token !== state.planToken) return;
+        state.constructionZones = [];
+        state.slowHits = 0;
+        paintRouteTraffic();
+      });
     checkRouteRestrictions(route, state.truck)
       .then((warnings) => {
         if (token !== state.planToken) return;
@@ -516,6 +543,9 @@ export function createNavUi(options) {
     state.end = null;
     startInput.value = "Current location";
     routeLayer.clear();
+    state.constructionZones = [];
+    state.slowHits = 0;
+    paintRouteTraffic();
     onRouteChange?.(null);
     summary.hidden = true;
     startNavButton.hidden = true;
@@ -558,6 +588,8 @@ export function createNavUi(options) {
     state.view3d = Boolean(map.supports3d);
     state.offRouteHits = 0;
     state.spoken = new Set();
+    state.spokenTraffic = new Set();
+    state.slowHits = 0;
     state.simProgress = 0;
     state.headingFix = null;
     state.travelHeading = null;
@@ -677,6 +709,7 @@ export function createNavUi(options) {
         map.setView([drawAt.lat, drawAt.lon], NAV_FOLLOW_ZOOM, { animate: false });
       }
     }
+    state.lastProgressMeters = progress.progressMeters;
     paintBanner(progress, fix);
     maybeSpeak(progress);
     if (!state.simulating) maybeReroute(fix, progress);
@@ -712,7 +745,10 @@ export function createNavUi(options) {
     navThen.hidden = !thenStep || progress.arrived || thenStep.maneuverType === "arrive";
     navThen.textContent = thenStep && thenStep.maneuverType !== "arrive" ? `Then ${formatManeuver(thenStep)}` : "";
     navRemaining.textContent = `${formatDistance(progress.remainingMeters)} left`;
-    navEta.textContent = `ETA ${formatEtaClock(progress.remainingSeconds)}`;
+    const delay = currentDelaySeconds(progress, fix);
+    navEta.textContent = delay >= 45
+      ? `ETA ${formatEtaClock(progress.remainingSeconds + delay)} · +${Math.max(1, Math.round(delay / 60))} min`
+      : `ETA ${formatEtaClock(progress.remainingSeconds)}`;
     const ratio = routeProgressRatio(progress.remainingMeters, state.route.distanceMeters);
     navProgressBar.style.width = `${Math.round(ratio * 100)}%`;
     let speedMps = Number(fix?.speedMps);
@@ -764,12 +800,63 @@ export function createNavUi(options) {
       .catch(() => {});
   }
 
+  function currentDelaySeconds(progress, fix) {
+    const ahead = (state.constructionZones || []).filter(
+      (zone) => zone.progressMeters >= (progress?.progressMeters || 0) - 40
+    );
+    const cruise = routeCruiseMps(state.route);
+    let speedMps = Number(fix?.speedMps);
+    if (!Number.isFinite(speedMps) || speedMps < 0) speedMps = cruise;
+    if (isSlowTraffic(speedMps, cruise)) state.slowHits += 1;
+    else state.slowHits = Math.max(0, state.slowHits - 1);
+    return (
+      constructionDelaySeconds(ahead, cruise) +
+      trafficDelaySeconds(progress.remainingMeters, progress.remainingSeconds, speedMps, state.slowHits)
+    );
+  }
+
   function paintNavAlert() {
+    const progressMeters = state.lastProgressMeters || 0;
+    const zone = nextZoneAhead(state.constructionZones, progressMeters);
+    if (zone) {
+      const aheadMeters = Math.max(0, zone.progressMeters - progressMeters);
+      navAlert.hidden = false;
+      const label = zone.name && zone.name !== "Construction" ? ` · ${zone.name}` : "";
+      navAlert.textContent = `Construction ahead${label} · ${formatDistance(aheadMeters)}`;
+      const key = `construction:${zone.id}`;
+      if (aheadMeters < 1600 && !state.spokenTraffic.has(key)) {
+        state.spokenTraffic.add(key);
+        speak(`Construction ahead in ${formatDistance(aheadMeters)}.`);
+      }
+      return;
+    }
+    if (state.slowHits >= 4) {
+      navAlert.hidden = false;
+      navAlert.textContent = "Slow traffic ahead · ETA includes the delay";
+      return;
+    }
     const warning = state.routeWarnings[0];
     navAlert.hidden = !warning;
     navAlert.textContent = warning
       ? `${warning.name}: ${warning.reasons.join(" · ")}`
       : "";
+  }
+
+  function paintRouteTraffic() {
+    if (!routeTraffic) return;
+    const zones = state.constructionZones || [];
+    if (!zones.length) {
+      routeTraffic.hidden = true;
+      routeTraffic.textContent = "";
+      return;
+    }
+    const delay = constructionDelaySeconds(zones, routeCruiseMps(state.route));
+    const time = summary.querySelector("#route-time");
+    if (time && state.route) {
+      time.textContent = `${formatDuration((state.route.durationSeconds || 0) + delay)} with delays`;
+    }
+    routeTraffic.hidden = false;
+    routeTraffic.textContent = `${zones.length} construction ${zones.length === 1 ? "zone" : "zones"} on this route · +${Math.max(1, Math.round(delay / 60))} min`;
   }
 
   function paintRouteWarnings(warnings) {

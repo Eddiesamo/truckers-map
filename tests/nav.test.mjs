@@ -24,6 +24,14 @@ import {
   voicePrompt,
 } from "../www/js/nav.js";
 import { pickBestPlace } from "../www/js/geocode.js";
+import {
+  constructionDelaySeconds,
+  constructionFromElements,
+  isSlowTraffic,
+  nextZoneAhead,
+  trafficDelaySeconds,
+  zonesOnRoute,
+} from "../www/js/traffic.js";
 import { buildRouteUrl, buildValhallaBody, decodePolyline, parseOsrmRoute, parseValhallaRoute } from "../www/js/routing.js";
 import { formatProfileSummary, profileToMetric } from "../www/js/truck-profile.js";
 import { parseMaxspeedMph, pickSpeedLimit } from "../www/js/speedlimit.js";
@@ -380,6 +388,40 @@ test("the route splits at the truck so the road ahead stays the guidance line", 
   const ring = accuracyRing(32.65, -96.81, 25);
   assert.equal(ring.length, 49);
   assert.ok(Math.abs(ring[0].lat - ring[ring.length - 1].lat) < 1e-9);
+});
+
+test("construction and slow traffic add delay to the arrival estimate", () => {
+  const zones = constructionFromElements([
+    {
+      type: "way",
+      id: 9,
+      tags: { highway: "construction", name: "East R L Thornton Freeway" },
+      geometry: [
+        { lat: 32.776, lon: -96.797 },
+        { lat: 32.777, lon: -96.796 },
+      ],
+    },
+  ]);
+  const onRoute = zonesOnRoute(zones, [
+    { lat: 32.776, lon: -96.797 },
+    { lat: 32.78, lon: -96.79 },
+  ]);
+  assert.equal(onRoute.length, 1);
+  const beside = zonesOnRoute(
+    [{ ...zones[0], lat: 32.7764, lon: -96.797, name: "Side Street", geometry: [{ lat: 32.7764, lon: -96.797 }] }],
+    [
+      { lat: 32.776, lon: -96.797 },
+      { lat: 32.78, lon: -96.79 },
+    ],
+    ["East R L Thornton Freeway"]
+  );
+  assert.equal(beside.length, 0);
+  assert.ok(onRoute[0].geometry.length >= 2);
+  assert.equal(nextZoneAhead(onRoute, 0).name, "East R L Thornton Freeway");
+  assert.ok(constructionDelaySeconds(onRoute, 24) >= 45);
+  assert.equal(isSlowTraffic(8, 24), true);
+  assert.ok(trafficDelaySeconds(10000, 400, 8, 5) > 0);
+  assert.equal(trafficDelaySeconds(10000, 400, 8, 1), 0);
 });
 
 test("remaining miles and ETA shrink as the driver moves along", () => {
