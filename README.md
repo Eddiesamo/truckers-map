@@ -28,7 +28,7 @@ The map opens on your current location. Truck stops for the whole United States 
 To check the tag logic and the navigation math without a browser:
 
 ```bash
-node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs
+node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs tests/geocode.test.mjs
 ```
 
 The navigation tests also cover the truck profile, Valhalla route parsing, speed-limit tags, and restriction conflicts.
@@ -48,8 +48,8 @@ The navigation tests also cover the truck profile, Valhalla route parsing, speed
 | `www/js/overpass.js` | Downloads places and hazard overlays for the area you are looking at |
 | `www/js/truck-stops.js` | Loads the saved USA truck-stop list so stops appear without waiting on Overpass |
 | `www/data/us-truck-stops.json` | Truck stops filtered from OpenStreetMap: travel centers, and other stops with truck parking or showers |
-| `www/js/geocode.js` | The city/address search |
-| `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a light, simple driving map |
+| `www/js/geocode.js` | City and address search, including suggestions as you type |
+| `www/js/map-style.js` | Recolors the free OpenFreeMap Liberty style into a day or night driving map |
 | `www/js/map.js` | The map, colored dots, hazard overlays, and 3D driving camera. Uses MapLibre when the browser can, Leaflet if not |
 | `www/js/details.js` | Fills in the place card |
 | `www/js/config.js` | Starting city, zoom limits, and the free servers the app calls |

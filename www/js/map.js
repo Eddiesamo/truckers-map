@@ -93,11 +93,11 @@ function wrapBounds(south, west, north, east) {
   };
 }
 
-async function loadCommercialStyle() {
+async function loadCommercialStyle(night = false) {
   const response = await fetch(MAPLIBRE_STYLE_URL);
   if (!response.ok) throw new Error("Map style download failed.");
   const style = await response.json();
-  return applyCommercialGpsStyle(style);
+  return applyCommercialGpsStyle(style, { night });
 }
 
 async function createMapLibreMap(element, view) {
@@ -106,6 +106,7 @@ async function createMapLibreMap(element, view) {
   let rasterFallback = false;
   let roadStyle = null;
   let basemap = "map";
+  let nightMode = false;
   try {
     style = await loadCommercialStyle();
     roadStyle = style;
@@ -197,6 +198,21 @@ async function createMapLibreMap(element, view) {
     getBasemap() {
       return basemap;
     },
+    setNight(on) {
+      const next = Boolean(on);
+      if (next === nightMode) return;
+      nightMode = next;
+      if (basemap !== "map" || rasterFallback) return;
+      loadCommercialStyle(nightMode)
+        .then((fresh) => {
+          roadStyle = fresh;
+          if (basemap === "map") {
+            gl.setStyle(fresh);
+            restoreAfterStyle();
+          }
+        })
+        .catch(() => {});
+    },
     setBasemap(mode) {
       const next = mode === "satellite" ? "satellite" : "map";
       if (next === basemap) return;
@@ -211,7 +227,7 @@ async function createMapLibreMap(element, view) {
       // MapLibre mutates the style object it is given. Reload the
       // commercial road style so Map comes back light, not the raw
       // Liberty colors.
-      loadCommercialStyle()
+      loadCommercialStyle(nightMode)
         .then((fresh) => {
           roadStyle = fresh;
           if (basemap === "map") {
@@ -824,6 +840,7 @@ function createLeafletMap(element, view) {
     getBasemap() {
       return basemap;
     },
+    setNight() {},
     setBasemap(mode) {
       const next = mode === "satellite" ? "satellite" : "map";
       if (next === basemap) return;

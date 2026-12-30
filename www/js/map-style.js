@@ -36,6 +36,36 @@ export const MAP_THEME = {
   rail: "#c0c8d0",
 };
 
+export const NIGHT_THEME = {
+  land: "#1b2430",
+  landAlt: "#243140",
+  park: "#1e3a32",
+  wood: "#1a332c",
+  water: "#16344a",
+  waterway: "#1d4660",
+  building: "#2a3542",
+  building3d: "#334152",
+  boundary: "#4b5b6b",
+  label: "#e6edf4",
+  labelMuted: "#b7c3d0",
+  halo: "#12181f",
+  motorway: "#b7a4ef",
+  motorwayCasing: "#8d78d4",
+  trunk: "#c0b0f0",
+  trunkCasing: "#9484d4",
+  primary: "#c5d0da",
+  primaryCasing: "#5d6c7a",
+  secondary: "#8fa0ae",
+  secondaryCasing: "#4e5c6a",
+  minor: "#6d7c8a",
+  minorCasing: "#3d4b58",
+  service: "#5c6b78",
+  path: "#6d7c8a",
+  rail: "#6a7886",
+};
+
+let activeTheme = MAP_THEME;
+
 // Hammer-style guidance line: a precise blue stroke that stays on
 // the road so the pavement, ramps, and lane geometry remain visible.
 export const ROUTE_STYLE = {
@@ -55,19 +85,19 @@ export const ROUTE_STYLE = {
 // Close driving zoom still needs a readable line, but not one that
 // covers the whole freeway the way a thick glow would.
 export const ROUTE_WIDTHS = {
-  glow: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 9, 17, 12, 20, 14],
-  casing: ["interpolate", ["linear"], ["zoom"], 10, 5.5, 14, 7, 17, 9.5, 20, 11],
-  fill: ["interpolate", ["linear"], ["zoom"], 10, 3.4, 14, 5.2, 17, 7.4, 20, 9],
+  glow: ["interpolate", ["linear"], ["zoom"], 10, 9, 14, 12, 17, 16, 20, 18],
+  casing: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 9.5, 17, 12.5, 20, 14],
+  fill: ["interpolate", ["linear"], ["zoom"], 10, 3.4, 14, 5.6, 17, 9.2, 20, 11],
   dash: ["interpolate", ["linear"], ["zoom"], 10, 1, 17, 1.6, 20, 2],
   traveled: ["interpolate", ["linear"], ["zoom"], 10, 3, 14, 4, 17, 5.5, 20, 7],
 };
 
 export const ROAD_HIERARCHY = [
-  { id: "motorway", fill: MAP_THEME.motorway, casing: MAP_THEME.motorwayCasing, widthFactor: 1.38 },
-  { id: "trunk", fill: MAP_THEME.trunk, casing: MAP_THEME.trunkCasing, widthFactor: 1.24 },
-  { id: "primary", fill: MAP_THEME.primary, casing: MAP_THEME.primaryCasing, widthFactor: 1.12 },
-  { id: "secondary", fill: MAP_THEME.secondary, casing: MAP_THEME.secondaryCasing, widthFactor: 1.04 },
-  { id: "minor", fill: MAP_THEME.minor, casing: MAP_THEME.minorCasing, widthFactor: 0.92 },
+  { id: "motorway", fill: activeTheme.motorway, casing: activeTheme.motorwayCasing, widthFactor: 1.38 },
+  { id: "trunk", fill: activeTheme.trunk, casing: activeTheme.trunkCasing, widthFactor: 1.24 },
+  { id: "primary", fill: activeTheme.primary, casing: activeTheme.primaryCasing, widthFactor: 1.12 },
+  { id: "secondary", fill: activeTheme.secondary, casing: activeTheme.secondaryCasing, widthFactor: 1.04 },
+  { id: "minor", fill: activeTheme.minor, casing: activeTheme.minorCasing, widthFactor: 0.92 },
 ];
 
 export const STYLE_LAYER_IDS = {
@@ -81,7 +111,7 @@ export function darkPlaceholderStyle() {
   return {
     version: 8,
     sources: {},
-    layers: [{ id: "background", type: "background", paint: { "background-color": MAP_THEME.land } }],
+    layers: [{ id: "background", type: "background", paint: { "background-color": activeTheme.land } }],
   };
 }
 
@@ -152,7 +182,7 @@ export function rasterFallbackStyle(tileUrl, attribution) {
       },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": MAP_THEME.land } },
+      { id: "background", type: "background", paint: { "background-color": activeTheme.land } },
       { id: "osm", type: "raster", source: "osm" },
     ],
   };
@@ -264,43 +294,43 @@ function addMotorwayNames(style) {
 
 function recolorLand(layer) {
   const id = layer.id;
-  if (id === "background") setPaint(layer, "background-color", MAP_THEME.land);
+  if (id === "background") setPaint(layer, "background-color", activeTheme.land);
   if (id === "natural_earth") setPaint(layer, "raster-opacity", 0.04);
   if (id === "park" || id === "landuse_pitch" || id === "landuse_track") {
-    setPaint(layer, "fill-color", MAP_THEME.park);
+    setPaint(layer, "fill-color", activeTheme.park);
     setPaint(layer, "fill-opacity", 0.9);
   }
   if (id === "park_outline") setPaint(layer, "line-color", "#c5dfc0");
   if (id === "landcover_wood") {
-    setPaint(layer, "fill-color", MAP_THEME.wood);
+    setPaint(layer, "fill-color", activeTheme.wood);
     setPaint(layer, "fill-opacity", 0.75);
   }
   if (id === "landcover_grass" || id === "landcover_wetland") {
-    setPaint(layer, "fill-color", MAP_THEME.park);
+    setPaint(layer, "fill-color", activeTheme.park);
     setPaint(layer, "fill-opacity", 0.55);
   }
   if (id === "landcover_ice" || id === "landcover_sand") setPaint(layer, "fill-color", "#eef1e4");
-  if (id === "landuse_residential") setPaint(layer, "fill-color", MAP_THEME.landAlt);
-  if (id.startsWith("landuse_")) setPaint(layer, "fill-color", MAP_THEME.landAlt);
-  if (id === "water") setPaint(layer, "fill-color", MAP_THEME.water);
+  if (id === "landuse_residential") setPaint(layer, "fill-color", activeTheme.landAlt);
+  if (id.startsWith("landuse_")) setPaint(layer, "fill-color", activeTheme.landAlt);
+  if (id === "water") setPaint(layer, "fill-color", activeTheme.water);
   // waterway_line_label is a symbol layer. Painting line-color on it
   // makes MapLibre reject the whole style and the map stays blank.
   if (id.startsWith("waterway") && layer.type === "line") {
-    setPaint(layer, "line-color", MAP_THEME.waterway);
+    setPaint(layer, "line-color", activeTheme.waterway);
   }
   if (id.startsWith("aeroway")) {
     if (layer.type === "fill") setPaint(layer, "fill-color", "#e6eaee");
     else if (layer.type === "line") setPaint(layer, "line-color", "#c5ced6");
   }
   if (id === "building") {
-    setPaint(layer, "fill-color", MAP_THEME.building);
+    setPaint(layer, "fill-color", activeTheme.building);
     setPaint(layer, "fill-outline-color", "#d5dbe1");
   }
   if (id === "building-3d") {
-    setPaint(layer, "fill-extrusion-color", MAP_THEME.building3d);
+    setPaint(layer, "fill-extrusion-color", activeTheme.building3d);
     setPaint(layer, "fill-extrusion-opacity", 0.32);
   }
-  if (id.startsWith("boundary")) setPaint(layer, "line-color", MAP_THEME.boundary);
+  if (id.startsWith("boundary")) setPaint(layer, "line-color", activeTheme.boundary);
 }
 
 function recolorRoads(layer) {
@@ -308,21 +338,21 @@ function recolorRoads(layer) {
   if (id.includes("motorway")) {
     paintRoad(
       layer,
-      MAP_THEME.motorway,
-      MAP_THEME.motorwayCasing,
+      activeTheme.motorway,
+      activeTheme.motorwayCasing,
       id.includes("casing") ? "motorwayCasing" : "motorway"
     );
     return;
   }
   if (id.includes("trunk") && !id.includes("primary")) {
-    paintRoad(layer, MAP_THEME.trunk, MAP_THEME.trunkCasing, id.includes("casing") ? "trunkCasing" : "trunk");
+    paintRoad(layer, activeTheme.trunk, activeTheme.trunkCasing, id.includes("casing") ? "trunkCasing" : "trunk");
     return;
   }
   if (id.includes("trunk_primary") || (id.includes("primary") && !id.includes("trunk"))) {
     paintRoad(
       layer,
-      MAP_THEME.primary,
-      MAP_THEME.primaryCasing,
+      activeTheme.primary,
+      activeTheme.primaryCasing,
       id.includes("casing") ? "primaryCasing" : "primary"
     );
     return;
@@ -330,25 +360,25 @@ function recolorRoads(layer) {
   if (id.includes("secondary") || id.includes("link")) {
     paintRoad(
       layer,
-      MAP_THEME.secondary,
-      MAP_THEME.secondaryCasing,
+      activeTheme.secondary,
+      activeTheme.secondaryCasing,
       id.includes("casing") ? "secondaryCasing" : "secondary"
     );
     return;
   }
   if (id.includes("minor") || id.includes("street")) {
-    paintRoad(layer, MAP_THEME.minor, MAP_THEME.minorCasing, id.includes("casing") ? "minorCasing" : "minor");
+    paintRoad(layer, activeTheme.minor, activeTheme.minorCasing, id.includes("casing") ? "minorCasing" : "minor");
     return;
   }
   if (id.includes("service") || id.includes("track")) {
-    paintRoad(layer, MAP_THEME.service, MAP_THEME.minorCasing, 0.9);
+    paintRoad(layer, activeTheme.service, activeTheme.minorCasing, 0.9);
     return;
   }
   if (id.includes("path") || id.includes("pedestrian")) {
-    setPaint(layer, "line-color", MAP_THEME.path);
+    setPaint(layer, "line-color", activeTheme.path);
     return;
   }
-  if (id.includes("rail")) setPaint(layer, "line-color", MAP_THEME.rail);
+  if (id.includes("rail")) setPaint(layer, "line-color", activeTheme.rail);
 }
 
 function recolorLabels(layer) {
@@ -356,8 +386,8 @@ function recolorLabels(layer) {
   const paint = layer.paint || {};
   const layout = layer.layout || {};
   if (paint["text-color"] != null || layout["text-field"]) {
-    setPaint(layer, "text-color", MAP_THEME.label);
-    setPaint(layer, "text-halo-color", MAP_THEME.halo);
+    setPaint(layer, "text-color", activeTheme.label);
+    setPaint(layer, "text-halo-color", activeTheme.halo);
     setPaint(layer, "text-halo-width", 1.6);
     setPaint(layer, "text-halo-blur", 0.2);
   }
@@ -374,27 +404,28 @@ function recolorLabels(layer) {
     layout["text-padding"] = 8;
     layer.layout = layout;
     if (layer.id === "highway-name-motorway") setPaint(layer, "text-color", "#4a3f78");
-    if (layer.id === "highway-name-major") setPaint(layer, "text-color", MAP_THEME.label);
+    if (layer.id === "highway-name-major") setPaint(layer, "text-color", activeTheme.label);
     if (layer.id === "highway-name-minor") {
       layer.minzoom = Math.max(layer.minzoom || 0, 15.5);
-      setPaint(layer, "text-color", MAP_THEME.labelMuted);
+      setPaint(layer, "text-color", activeTheme.labelMuted);
     }
   }
   if (layer.id.startsWith("water")) {
     setPaint(layer, "text-color", "#4d86b5");
-    setPaint(layer, "text-halo-color", MAP_THEME.halo);
+    setPaint(layer, "text-halo-color", activeTheme.halo);
   }
   if (layer.id.startsWith("place_")) {
     setPaint(layer, "text-color", "#4a5560");
-    setPaint(layer, "text-halo-color", MAP_THEME.halo);
+    setPaint(layer, "text-halo-color", activeTheme.halo);
   }
 }
 
 // Recolor a downloaded Liberty style in place and return it.
-export function applyCommercialGpsStyle(style) {
+export function applyCommercialGpsStyle(style, { night = false } = {}) {
   if (!style || !Array.isArray(style.layers)) {
     throw new Error("Map style is missing layers.");
   }
+  activeTheme = night ? NIGHT_THEME : MAP_THEME;
   splitTrunkFromPrimary(style);
   addMotorwayNames(style);
 

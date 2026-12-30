@@ -3,7 +3,14 @@
 
 import { CATEGORIES, categoryById } from "./categories.js";
 import { DEBOUNCE_MS, DEFAULT_VIEW, HAZARD_MIN_ZOOM, MIN_ZOOM, STOP_MIN_ZOOM } from "./config.js";
-import { searchPlaces } from "./geocode.js";
+import {
+  localStopSuggestions,
+  mergeSuggestions,
+  rankSuggestions,
+  refineSuggestions,
+  searchPlaces,
+  suggestPlaces,
+} from "./geocode.js";
 import { hideDetails, showDetails } from "./details.js";
 import {
   boundsToBbox,
@@ -17,7 +24,7 @@ import {
 import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
-import { formatPlace, nearestTruckStops, placesAlongRoute } from "./places.js";
+import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute } from "./places.js";
 import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
 
 const statusEl = document.querySelector("#status");
@@ -36,6 +43,11 @@ const nearbyStops = document.querySelector("#nearby-stops");
 const nearbyStopList = document.querySelector("#nearby-stop-list");
 const basemapMapButton = document.querySelector("#basemap-map");
 const basemapSatelliteButton = document.querySelector("#basemap-satellite");
+const themeAutoButton = document.querySelector("#theme-auto");
+const themeDayButton = document.querySelector("#theme-day");
+const themeNightButton = document.querySelector("#theme-night");
+const navStops = document.querySelector("#nav-stops");
+const navStopList = document.querySelector("#nav-stop-list");
 
 const state = {
   layers: loadLayers(),
@@ -67,6 +79,9 @@ const nav = createNavUi({
   onRouteChange() {
     paintRouteStops();
   },
+  onNavFix() {
+    paintNavStops(nav.currentRoute?.());
+  },
 });
 
 buildLayerButtons();
@@ -90,6 +105,11 @@ map.on("locationerror", () => {
 });
 
 searchForm.addEventListener("submit", onSearch);
+searchInput.addEventListener("input", onSearchInput);
+searchInput.addEventListener("keydown", onSearchKey);
+searchInput.addEventListener("focus", () => {
+  if (searchInput.value.trim().length >= 2) onSearchInput();
+});
 function centerOnDriver() {
   if (nav.isNavigating()) return;
   setStatus("Finding your location…");
@@ -284,8 +304,42 @@ function setBasemap(mode) {
 function buildBasemapTabs() {
   basemapMapButton.addEventListener("click", () => setBasemap("map"));
   basemapSatelliteButton.addEventListener("click", () => setBasemap("satellite"));
+  themeAutoButton.addEventListener("click", () => setThemeChoice("auto"));
+  themeDayButton.addEventListener("click", () => setThemeChoice("day"));
+  themeNightButton.addEventListener("click", () => setThemeChoice("night"));
   if (loadBasemap() === "satellite") map.setBasemap?.("satellite");
   paintBasemapTabs();
+  applyThemeChoice();
+}
+
+function loadThemeChoice() {
+  const saved = localStorage.getItem("truckers-map-theme");
+  return saved === "day" || saved === "night" ? saved : "auto";
+}
+
+function nightByClock(now = new Date()) {
+  const hour = now.getHours();
+  return hour >= 19 || hour < 6;
+}
+
+function applyThemeChoice() {
+  const choice = loadThemeChoice();
+  const night = choice === "night" || (choice === "auto" && nightByClock());
+  map.setNight?.(night);
+  document.body.classList.toggle("night-map", night);
+  for (const [button, value] of [
+    [themeAutoButton, "auto"],
+    [themeDayButton, "day"],
+    [themeNightButton, "night"],
+  ]) {
+    button.setAttribute("aria-selected", String(choice === value));
+    button.classList.toggle("is-on", choice === value);
+  }
+}
+
+function setThemeChoice(choice) {
+  localStorage.setItem("truckers-map-theme", choice);
+  applyThemeChoice();
 }
 
 function paintQuickFilters() {
@@ -296,8 +350,53 @@ function paintQuickFilters() {
   }
 }
 
+function driverAlongRoute(route, origin) {
+  if (!origin || !route?.coordinates?.length) return 0;
+  let best = 0;
+  let bestMeters = Infinity;
+  route.coordinates.forEach((point, index) => {
+    const meters = metersBetween(origin, point);
+    if (meters < bestMeters) {
+      bestMeters = meters;
+      best = index;
+    }
+  });
+  return best;
+}
+
+function paintNavStops(route) {
+  if (!navStops || !navStopList) return;
+  if (!route?.coordinates?.length || !nav.isNavigating()) {
+    navStops.hidden = true;
+    navStopList.replaceChildren();
+    return;
+  }
+  const origin = nav.driverFix?.() || state.driver;
+  const alongNow = driverAlongRoute(route, origin);
+  const hits = placesAlongRoute(truckStopCatalog(), route.coordinates, {
+    categories: ["truck_stop"],
+    limit: 12,
+    maxMeters: 8000,
+  })
+    .filter((hit) => hit.along >= alongNow - 1)
+    .map((hit) => ({
+      ...hit,
+      away: origin ? metersBetween(origin, hit.place) : hit.meters,
+    }))
+    .sort((a, b) => a.along - b.along || a.away - b.away)
+    .slice(0, 3);
+  navStopList.replaceChildren();
+  for (const hit of hits) {
+    const row = document.createElement("p");
+    row.textContent = `${formatPlace(hit.place).title} · ${formatDistance(hit.away)}`;
+    navStopList.appendChild(row);
+  }
+  navStops.hidden = hits.length === 0;
+}
+
 function paintRouteStops() {
   const route = nav.currentRoute?.();
+  paintNavStops(route);
   if (!route?.coordinates?.length || nav.isNavigating()) {
     routeStops.hidden = true;
     routeStopList.replaceChildren();
@@ -504,61 +603,186 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
+let suggestTimer = 0;
+let suggestToken = 0;
+let suggestController = null;
+let lastSuggestions = [];
+let activeSuggestion = -1;
+
+function searchBias() {
+  const origin = state.driver || nav.driverFix?.();
+  const bounds = map.getBounds?.();
+  const center = bounds
+    ? { lat: (bounds.getSouth() + bounds.getNorth()) / 2, lon: (bounds.getWest() + bounds.getEast()) / 2 }
+    : origin;
+  return {
+    bbox: boundsToBbox(map.getBounds()),
+    lat: origin?.lat ?? center?.lat,
+    lon: origin?.lon ?? center?.lon,
+  };
+}
+
+function localSuggestions(query) {
+  return localStopSuggestions(query, truckStopCatalog(), state.driver || nav.driverFix?.(), 4);
+}
+
+function onSearchInput() {
+  const query = searchInput.value.trim();
+  hideDetails();
+  activeSuggestion = -1;
+  if (query.length < 2) {
+    lastSuggestions = [];
+    hideSearchResults();
+    return;
+  }
+  const preview = rankSuggestions(query, mergeSuggestions(localSuggestions(query), refineSuggestions(lastSuggestions, query)));
+  if (preview.length) showSearchResults(preview, query);
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(() => refreshSuggestions(query), 220);
+}
+
+async function refreshSuggestions(query) {
+  const token = ++suggestToken;
+  suggestController?.abort();
+  suggestController = new AbortController();
+  try {
+    const remote = await suggestPlaces(query, { ...searchBias(), signal: suggestController.signal });
+    if (token !== suggestToken || searchInput.value.trim() !== query) return;
+    lastSuggestions = remote;
+    const results = rankSuggestions(query, mergeSuggestions(localSuggestions(query), remote));
+    if (!results.length) {
+      hideSearchResults();
+      setStatus("No matches yet. Keep typing the street and city.");
+      return;
+    }
+    showSearchResults(results, query);
+    setStatus("Tap an address to use it, or Go to start from your location.");
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    const local = localSuggestions(query);
+    if (local.length) showSearchResults(local, query);
+    else setStatus("Keep typing, or tap Search.");
+  }
+}
+
+function onSearchKey(event) {
+  const buttons = [...searchResults.querySelectorAll(".search-pick")];
+  if (event.key === "Escape") {
+    hideSearchResults();
+    return;
+  }
+  if (!buttons.length) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    activeSuggestion = (activeSuggestion + step + buttons.length) % buttons.length;
+    buttons.forEach((button, index) => button.classList.toggle("is-active", index === activeSuggestion));
+    buttons[activeSuggestion].focus();
+    return;
+  }
+  if (event.key === "Enter" && activeSuggestion >= 0 && lastSuggestions[activeSuggestion]) {
+    event.preventDefault();
+    chooseSuggestion(lastSuggestions[activeSuggestion]);
+  }
+}
+
 async function onSearch(event) {
   event.preventDefault();
   const query = searchInput.value;
   if (!query.trim()) return;
   hideDetails();
+  const highlighted = searchResults.querySelector(".search-pick.is-active");
+  if (highlighted) {
+    highlighted.click();
+    return;
+  }
   setStatus("Searching…");
   try {
-    const results = await searchPlaces(query, boundsToBbox(map.getBounds()));
+    const results = rankSuggestions(
+      query,
+      mergeSuggestions(localSuggestions(query), await searchPlaces(query, boundsToBbox(map.getBounds())))
+    );
     if (results.length === 0) {
       hideSearchResults();
       setStatus("No matches. Try a city and state, like Amarillo, TX.");
       return;
     }
-    if (results.length === 1) {
-      hideSearchResults();
-      goTo(results[0]);
-      return;
-    }
-    showSearchResults(results);
-    setStatus("Pick a place, or navigate there.");
+    lastSuggestions = results;
+    showSearchResults(results, query);
+    if (results.length === 1) chooseSuggestion(results[0]);
+    setStatus("Tap the place to see it, or Go to start from your location.");
   } catch (error) {
     hideSearchResults();
     setStatus(error.message || "Search failed.");
   }
 }
 
-function showSearchResults(results) {
+function showSearchResults(results, query = searchInput.value) {
   searchResults.replaceChildren();
+  lastSuggestions = results;
   for (const result of results) {
     const item = document.createElement("li");
     item.className = "search-hit";
+    item.setAttribute("role", "option");
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = result.label;
-    button.addEventListener("click", () => {
-      hideSearchResults();
-      goTo(result);
-    });
+    button.className = "search-pick";
+    const title = document.createElement("strong");
+    title.innerHTML = highlightMatch(result.title || result.label, query);
+    const subtitle = document.createElement("span");
+    subtitle.textContent = result.subtitle || result.label;
+    button.append(title, subtitle);
+    button.addEventListener("click", () => chooseSuggestion(result));
     const go = document.createElement("button");
     go.type = "button";
     go.className = "search-go";
     go.textContent = "Go";
     go.addEventListener("click", () => {
       hideSearchResults();
+      searchInput.value = shortPlaceLabel(result);
       nav.navigateToPlace(result);
     });
     item.append(button, go);
     searchResults.appendChild(item);
   }
-  searchResults.hidden = false;
+  searchResults.hidden = results.length === 0;
+  searchInput.setAttribute("aria-expanded", String(results.length > 0));
+}
+
+function shortPlaceLabel(result) {
+  return [result.title, result.subtitle].filter(Boolean).join(", ") || result.label;
+}
+
+function chooseSuggestion(result) {
+  searchInput.value = shortPlaceLabel(result);
+  hideSearchResults();
+  goTo(result);
+}
+
+function highlightMatch(text, query) {
+  const safe = escapeHtml(text || "");
+  const tokens = String(query || "")
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token.length >= 2)
+    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!tokens.length) return safe;
+  return safe.replace(new RegExp(`(^|[^a-z0-9])(${tokens.join("|")})`, "ig"), "$1<mark>$2</mark>");
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function hideSearchResults() {
   searchResults.hidden = true;
   searchResults.replaceChildren();
+  searchInput.setAttribute("aria-expanded", "false");
+  activeSuggestion = -1;
 }
 
 function goTo(result) {

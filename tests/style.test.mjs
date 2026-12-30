@@ -148,6 +148,13 @@ test("the active route stays a thin blue line that leaves the road visible", () 
   assert.ok(ROUTE_STYLE.casingWidth > ROUTE_STYLE.fillWidth);
   assert.equal(ROUTE_WIDTHS.fill[0], "interpolate");
   const fillAtPov = ROUTE_WIDTHS.fill[ROUTE_WIDTHS.fill.indexOf(17) + 1];
-  assert.ok(fillAtPov <= 8);
-  assert.ok(fillAtPov >= 5);
+  assert.ok(fillAtPov <= 10);
+  assert.ok(fillAtPov >= 7);
+});
+
+test("night style darkens land and keeps purple highways", () => {
+  const style = applyCommercialGpsStyle(stubStyle(), { night: true });
+  const background = style.layers.find((layer) => layer.id === "background");
+  assert.equal(background.paint["background-color"], "#1b2430");
+  assert.equal(roadPaintFor(style, "road_motorway"), "#b7a4ef");
 });
