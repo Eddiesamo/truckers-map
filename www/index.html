@@ -201,9 +201,10 @@
     <section id="scale-alert" class="scale-alert" hidden aria-live="polite">
       <p id="scale-alert-title">Weigh station</p>
       <strong id="scale-alert-status">OPEN</strong>
+      <p id="scale-alert-when" class="scale-when">No driver report yet · assumed open</p>
       <div class="scale-alert-actions">
-        <button type="button" id="scale-open">Open</button>
-        <button type="button" id="scale-closed">Closed</button>
+        <button type="button" id="scale-open">Report open</button>
+        <button type="button" id="scale-closed">Report closed</button>
       </div>
     </section>
 
@@ -291,9 +292,16 @@
           <button type="submit">Update stop</button>
         </form>
         <div id="details-scale" class="details-scale" hidden>
-          <strong id="details-scale-status">OPEN</strong>
-          <button type="button" id="details-scale-open">Open</button>
-          <button type="button" id="details-scale-closed">Closed</button>
+          <div class="scale-now">
+            <strong id="details-scale-status">OPEN</strong>
+            <p id="details-scale-when" class="scale-when">No driver report yet · assumed open</p>
+          </div>
+          <div class="scale-actions">
+            <button type="button" id="details-scale-open">Report open</button>
+            <button type="button" id="details-scale-closed">Report closed</button>
+          </div>
+          <ol id="details-scale-history" class="scale-history"></ol>
+          <p class="scale-note">Reports stay on this phone for the beta. Road signs still win.</p>
         </div>
         <div id="details-links" class="text-links"></div>
         <p class="source">Map data from OpenStreetMap. A missing detail usually means it was never tagged. <a href="./privacy.html">Privacy</a></p>
