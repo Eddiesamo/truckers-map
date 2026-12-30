@@ -100,6 +100,7 @@ function centerOnDriver() {
     timeout: 12000,
     onLocated(fix) {
       state.driver = fix;
+      nav.rememberLocation?.(fix);
       paintNearbyStops();
     },
   });

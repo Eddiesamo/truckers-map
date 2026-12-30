@@ -78,7 +78,7 @@ button { cursor: pointer; }
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  padding: 10px;
+  padding: 8px;
 }
 
 .brand {
@@ -849,12 +849,19 @@ input:focus-visible {
   padding: 0;
 }
 
-.nav-maneuver,
 .nav-trip,
 .truck-panel {
   background: rgba(12, 18, 24, 0.96);
   color: var(--text);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.nav-maneuver {
+  background: #f0a202;
+  color: #1a1202;
+  border: 1px solid #d99200;
   border-radius: 18px;
   box-shadow: var(--shadow);
 }
@@ -872,8 +879,8 @@ input:focus-visible {
   display: grid;
   place-items: center;
   border-radius: 20px;
-  background: var(--cyan);
-  color: #042028;
+  background: #1a1202;
+  color: #f0a202;
   flex: 0 0 auto;
 }
 
@@ -899,12 +906,12 @@ input:focus-visible {
   margin: 2px 0 0;
   font-size: 16px;
   line-height: 1.25;
-  color: #d5e4ef;
+  color: #1a1202;
 }
 
 #nav-then {
   margin: 4px 0 0;
-  color: var(--muted);
+  color: #3d2c08;
   font-size: 14px;
   font-weight: 700;
 }

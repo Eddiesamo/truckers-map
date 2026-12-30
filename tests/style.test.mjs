@@ -102,7 +102,8 @@ test("commercial style turns land and water into a light driving theme", () => {
   const water = style.layers.find((layer) => layer.id === "water");
   assert.equal(background.paint["background-color"], MAP_THEME.land);
   assert.equal(water.paint["fill-color"], MAP_THEME.water);
-  assert.equal(MAP_THEME.land, "#f3f5f7");
+  assert.equal(MAP_THEME.land, "#f7f6f2");
+  assert.equal(MAP_THEME.motorway, "#7a5fbf");
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
   const waterLabel = style.layers.find((layer) => layer.id === "waterway_line_label");
   assert.equal(waterLabel.paint["line-color"], undefined);
