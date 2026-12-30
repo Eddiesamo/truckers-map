@@ -311,8 +311,6 @@ export function formatPlace(place) {
         : "No diesel, shower, parking-count, or hours tags on this place.",
     phone: tags.phone || tags["contact:phone"] || "",
     website: safeHttpUrl(tags.website || tags["contact:website"] || ""),
-    googleUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`,
-    appleUrl: `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`,
     osmUrl: osmType && osmId ? `https://www.openstreetmap.org/${osmType}/${osmId}` : "",
   };
 }

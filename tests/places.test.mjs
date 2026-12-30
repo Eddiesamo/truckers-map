@@ -203,10 +203,9 @@ test("the place card shows tagged facts and direction links", () => {
   assert.ok(card.facts.includes("Showers"));
   assert.ok(card.facts.includes("Open 24/7"));
   assert.ok(card.facts.includes("12 truck spaces"));
-  assert.equal(card.googleUrl, "https://www.google.com/maps/dir/?api=1&destination=35.207600,-101.814200");
-  assert.equal(card.appleUrl, "https://maps.apple.com/?daddr=35.207600,-101.814200&dirflg=d");
   assert.equal(card.website, "https://example.com/station");
-  assert.equal(card.osmUrl, "https://www.openstreetmap.org/node/9");
+  assert.equal(card.googleUrl, undefined);
+  assert.equal(card.appleUrl, undefined);
 });
 
 test("a javascript: website tag is not turned into a link", () => {

@@ -23,7 +23,7 @@ Any other static server is fine too, as long as the site root is `www`:
 npx serve www
 ```
 
-The map opens on south Dallas, near the Pilot on Lancaster Road and the Love’s on I-20. Truck stops for the whole United States are saved with the app, so they show up quickly in any state, including when you zoom out. Search for `Los Angeles, CA`, `Chicago, IL`, or `Amarillo, TX` to jump to another freight area. After you get directions, the route card checks that trip for low bridges and weight limits.
+The map opens on your current location. Truck stops for the whole United States are saved with the app, so they show up quickly in any state, including when you zoom out. Open Directions, set a destination, add stops if you need them, and tap Start. The route starts from your location. After the route is drawn, the card checks that trip for low bridges and weight limits.
 
 To check the tag logic and the navigation math without a browser:
 

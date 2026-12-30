@@ -87,17 +87,22 @@ map.on("locationerror", () => {
 });
 
 searchForm.addEventListener("submit", onSearch);
-locateButton.addEventListener("click", () => {
-  hideSearchResults();
+function centerOnDriver() {
   if (nav.isNavigating()) return;
   setStatus("Finding your location…");
   map.locate({
     setView: true,
-    maxZoom: 14,
+    maxZoom: 13,
     enableHighAccuracy: true,
     timeout: 12000,
   });
+}
+
+locateButton.addEventListener("click", () => {
+  hideSearchResults();
+  centerOnDriver();
 });
+centerOnDriver();
 retryButton.addEventListener("click", () => {
   state.error = "";
   refresh();

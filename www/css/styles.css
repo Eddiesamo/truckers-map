@@ -621,10 +621,10 @@ input:focus-visible {
   font-size: 16px;
 }
 
-#route-start-gps,
+#route-add-stop,
 #route-clear,
 #route-steps-toggle,
-#route-simulate {
+.route-stop-row button {
   background: #243140;
   color: #fff;
 }
@@ -633,6 +633,17 @@ input:focus-visible {
 #route-start-nav {
   background: var(--amber);
   color: #1a1202;
+}
+
+.route-stop-fields {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#route-add-stop {
+  margin-top: 8px;
+  width: 100%;
 }
 
 .route-actions,
