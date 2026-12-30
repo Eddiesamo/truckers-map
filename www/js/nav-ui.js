@@ -146,7 +146,7 @@ export function createNavUi(options) {
     lastRerouteAt: 0,
     spoken: new Set(),
     lastFix: null,
-    knownLocation: null,
+    knownLocation: loadSavedLocation(),
     lastSpeedFix: null,
     headingFix: null,
     travelHeading: null,
@@ -410,23 +410,23 @@ export function createNavUi(options) {
         state.start = known;
         return state.start;
       }
-      if (!quiet) setRouteError("Allow location for this site, then tap Start again.");
+      if (!quiet) setRouteError("This browser cannot read location. Open the map in Chrome or Edge and allow location.");
       return null;
     }
-    if (!quiet) setStatus("Finding your location…");
+    if (!quiet) setStatus("Waiting for location…");
     try {
       const fix = await readPosition();
+      rememberLocation(fix);
       state.start = { lat: fix.lat, lon: fix.lon, label: "Current location" };
-      state.knownLocation = state.start;
       if (!quiet) setStatus("Start set to your location.");
       return state.start;
-    } catch {
+    } catch (error) {
       if (known) {
         state.start = known;
         if (!quiet) setStatus("Using the last location fix.");
         return state.start;
       }
-      if (!quiet) setRouteError("Allow location for this site, then tap the location button and Start again.");
+      if (!quiet) setRouteError(locationErrorText(error));
       return null;
     }
   }
@@ -440,22 +440,49 @@ export function createNavUi(options) {
   function rememberLocation(fix) {
     if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return;
     state.knownLocation = { lat: fix.lat, lon: fix.lon, label: "Current location" };
+    try {
+      localStorage.setItem("truckers-map-last-location", JSON.stringify(state.knownLocation));
+    } catch {
+      // Private windows can block storage. The in-memory fix is enough for this visit.
+    }
   }
 
   function readPosition() {
     return new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(
+      let settled = false;
+      let watchId = null;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (watchId != null) navigator.geolocation.clearWatch(watchId);
+        fn(value);
+      };
+      const timer = setTimeout(() => finish(reject, { code: 3 }), 20000);
+      // Desktop browsers often have no GPS chip. A normal location fix
+      // is enough to start, and watching lets the trip continue after
+      // the driver allows the permission prompt.
+      watchId = navigator.geolocation.watchPosition(
         (position) => {
-          resolve({
+          finish(resolve, {
             lat: position.coords.latitude,
             lon: position.coords.longitude,
             heading: position.coords.heading,
           });
         },
-        reject,
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+        (error) => {
+          if (error?.code === 1) finish(reject, error);
+        },
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
       );
     });
+  }
+
+  function locationErrorText(error) {
+    if (error?.code === 1) {
+      return "Location is blocked. Click the lock icon by the address bar, allow location, and Start will continue.";
+    }
+    return "Still waiting for location. Allow location for this site. Start will continue when the fix arrives.";
   }
 
   async function resolveEndpoint(text, current) {
@@ -510,7 +537,7 @@ export function createNavUi(options) {
       const start = await useCurrentLocationAsStart();
       const stops = await readStops();
       const end = await resolveEndpoint(destInput.value, state.end);
-      if (!start) throw new Error("Allow location for this site, then tap Start again.");
+      if (!start) throw new Error(routeError.textContent || "Still waiting for location. Allow location for this site.");
       if (!end) throw new Error("Set a destination: a city, an address, or a stop.");
       state.start = start;
       state.end = end;
@@ -529,9 +556,32 @@ export function createNavUi(options) {
     }
   }
 
+  let waitingForLocationStart = false;
+
   async function startTrip() {
+    waitingForLocationStart = true;
     const planned = await planFromInputs();
-    if (planned && state.route) await startNavigation(false);
+    if (planned && state.route) {
+      waitingForLocationStart = false;
+      await startNavigation(false);
+      return;
+    }
+    if (!knownLocation()) watchForLocationPermission();
+    else waitingForLocationStart = false;
+  }
+
+  function watchForLocationPermission() {
+    if (!navigator.permissions?.query) return;
+    navigator.permissions
+      .query({ name: "geolocation" })
+      .then((status) => {
+        status.onchange = () => {
+          if (status.state === "granted" && waitingForLocationStart && !state.planning) {
+            startTrip();
+          }
+        };
+      })
+      .catch(() => {});
   }
 
   async function loadRoute(start, end, stops = []) {
@@ -1142,6 +1192,18 @@ export function createNavUi(options) {
 
   function currentRoute() {
     return state.route;
+  }
+
+  function loadSavedLocation() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("truckers-map-last-location"));
+      if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+        return { lat: saved.lat, lon: saved.lon, label: "Current location" };
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 
   function loadRecents() {

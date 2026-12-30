@@ -339,7 +339,7 @@ async function createMapLibreMap(element, view) {
           });
         },
         () => emit("locationerror"),
-        { enableHighAccuracy: true, timeout: 12000 }
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
       );
     },
     createMarkerLayer() {
@@ -916,7 +916,7 @@ function createLeafletMap(element, view) {
           onLocated?.({ lat: position.coords.latitude, lon: position.coords.longitude });
         },
         () => map.fire("locationerror"),
-        { enableHighAccuracy: true, timeout: 12000 }
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
       );
     },
     createMarkerLayer() {

@@ -101,7 +101,15 @@ map.on("click", () => {
 });
 map.on("locationerror", () => {
   state.error = "";
-  setStatus("Location is unavailable. Search for a city instead.");
+  const saved = nav.driverFix?.();
+  if (saved) {
+    state.driver = saved;
+    map.flyTo?.([saved.lat, saved.lon], 12);
+    paintNearbyStops();
+    setStatus("Using the last location fix.");
+    return;
+  }
+  setStatus("Location is unavailable. Allow location for this site, or search for a city.");
 });
 
 searchForm.addEventListener("submit", onSearch);
