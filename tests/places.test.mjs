@@ -57,9 +57,9 @@ test("Dallas Pilot services area is a truck stop", () => {
   assert.equal(categoryFor(pilotServices.tags), "truck_stop");
 });
 
-test("a fuel node with hgv=yes is a truck stop, hgv=no stays fuel", () => {
-  assert.equal(categoryFor(unnamedTruckFuel.tags), "truck_stop");
-  assert.equal(categoryFor(carPumps.tags), "fuel");
+test("a diesel pump alone is not a truck stop, and a car station is not fuel", () => {
+  assert.equal(categoryFor(unnamedTruckFuel.tags), "fuel");
+  assert.equal(categoryFor(carPumps.tags), null);
 });
 
 test("a known chain is a truck stop even without an hgv tag", () => {
@@ -69,9 +69,15 @@ test("a known chain is a truck stop even without an hgv tag", () => {
   );
 });
 
-test("ordinary stations are fuel, not truck stops", () => {
-  assert.equal(categoryFor({ amenity: "fuel", brand: "QuikTrip" }), "fuel");
-  assert.equal(categoryFor({ amenity: "fuel", brand: "Shell", "fuel:diesel": "yes" }), "fuel");
+test("ordinary stations are left off the truck map", () => {
+  assert.equal(categoryFor({ amenity: "fuel", brand: "QuikTrip" }), null);
+  assert.equal(categoryFor({ amenity: "fuel", brand: "Shell", "fuel:diesel": "yes" }), null);
+  assert.equal(categoryFor({ amenity: "fuel", brand: "Casey's" }), null);
+  assert.equal(
+    categoryFor({ amenity: "fuel", brand: "Casey's", "capacity:hgv": "8", shower: "yes" }),
+    "truck_stop"
+  );
+  assert.equal(categoryFor({ highway: "services", brand: "QuikTrip", hgv: "yes" }), null);
 });
 
 test("private or closed places are skipped", () => {
@@ -152,7 +158,7 @@ test("the unnamed pump beside Pilot merges into the named truck stop", () => {
   assert.equal(stops[0].tags.name, "Pilot Travel Center");
   assert.equal(stops[0].tags.phone, "+1 972-228-2467");
   assert.equal(fuel.length, 1);
-  assert.equal(fuel[0].tags.brand, "Shell");
+  assert.equal(fuel[0].tags.hgv, "yes");
 });
 
 test("Love's and TA a few hundred meters apart stay separate", () => {
@@ -181,6 +187,7 @@ test("the place card shows tagged facts and direction links", () => {
     tags: {
       name: "Toot'n Totum",
       amenity: "fuel",
+      hgv: "yes",
       "fuel:diesel": "yes",
       opening_hours: "24/7",
       shower: "yes",
@@ -191,7 +198,7 @@ test("the place card shows tagged facts and direction links", () => {
   });
   const card = formatPlace(place);
   assert.equal(card.title, "Toot'n Totum");
-  assert.equal(card.kicker, "Fuel");
+  assert.equal(card.kicker, "Truck Stops");
   assert.ok(card.facts.includes("Diesel"));
   assert.ok(card.facts.includes("Showers"));
   assert.ok(card.facts.includes("Open 24/7"));
@@ -208,7 +215,7 @@ test("a javascript: website tag is not turned into a link", () => {
     id: 3,
     lat: 32.6,
     lon: -96.8,
-    tags: { amenity: "fuel", name: "<script>", website: "javascript:alert(1)" },
+    tags: { amenity: "fuel", hgv: "yes", name: "<script>", website: "javascript:alert(1)" },
   });
   const card = formatPlace(place);
   assert.equal(card.title, "<script>");
@@ -219,13 +226,13 @@ test("zoomed-out queries skip the full fuel list", () => {
   const bbox = { south: 32.6, west: -96.9, north: 32.7, east: -96.7 };
   const trucks = buildQuery(bbox, "trucks");
   const all = buildQuery(bbox, "all");
-  assert.match(trucks, /fuel:diesel/);
+  assert.match(trucks, /fuel:hgv_diesel/);
   assert.match(trucks, /highway"="rest_area/);
   assert.match(trucks, /amenity"="weighbridge/);
   assert.match(trucks, /shop"="truck_repair/);
   assert.doesNotMatch(trucks, /nwr\["amenity"="fuel"\]\(/);
   assert.doesNotMatch(trucks, /maxheight/);
-  assert.match(all, /nwr\["amenity"="fuel"\]\(/);
+  assert.doesNotMatch(all, /nwr\["amenity"="fuel"\]\(/);
   assert.match(all, /\(32\.60000,-96\.90000,32\.70000,-96\.70000\)/);
   const hazards = buildHazardQuery(bbox, 14);
   assert.match(hazards, /hgv"="no"/);
@@ -243,7 +250,7 @@ test("zoom and span decide whether to ask for data", () => {
   assert.equal(areaIsTooWide(13, huge), true);
   assert.equal(queryMode(12, small), "trucks");
   assert.equal(queryMode(13, small), "trucks");
-  assert.equal(queryMode(14, small), "all");
+  assert.equal(queryMode(14, small), "trucks");
   assert.equal(queryMode(14, huge), "trucks");
 });
 
@@ -270,7 +277,7 @@ test("every place category has a filter at the minimum zoom", () => {
   const filters = filtersForZoom(12);
   assert.ok(filters.some((line) => line.includes("rest_area")));
   assert.ok(filters.some((line) => line.includes("hgv")));
-  assert.ok(filters.some((line) => line.includes("fuel:diesel")));
+  assert.ok(filters.some((line) => line.includes("fuel:hgv_diesel")));
   assert.ok(filters.some((line) => line.includes("weighbridge")));
   assert.equal(CATEGORIES.length, 8);
 });

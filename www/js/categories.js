@@ -29,16 +29,38 @@ import { isLowClearance, isRestrictedRoad } from "./hazards.js";
 const TRUCK_STOP_CHAINS = [
   /love'?s/,
   /\bpilot\b/,
-  /flying j/,
+  /flying\s*j/,
   /\bpetro\b/,
   /sapp bros/,
   /roady'?s/,
   /\bta\b/,
   /travelcenters of america/,
+  /\bambest\b/,
+  /\bone9\b/,
+  /mr\.?\s*fuel/,
+];
+
+// These chains are truck stops only when the map shows truck parking
+// or showers. A plain pump is not enough.
+const TRUCK_STOP_IF_PARKING = [
+  /casey'?s/,
+  /kwik\s*trip/,
+  /kwik\s*star/,
+  /maverik/,
+  /quik\s*trip/,
+  /racetrac/,
+  /circle k/,
+  /7-eleven/,
+  /\bwawa\b/,
+  /\bsheetz\b/,
 ];
 
 function chainText(tags) {
-  return [tags.brand, tags.name, tags.operator].filter(Boolean).join(" ").toLowerCase();
+  return [tags.brand, tags.name, tags.operator]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+    .replace(/[’`]/g, "'");
 }
 
 function isTruckStopChain(tags) {
@@ -48,6 +70,40 @@ function isTruckStopChain(tags) {
 
 function welcomesTrucks(tags) {
   return tags.hgv === "yes" || tags.hgv === "designated" || tags.truck === "yes";
+}
+
+function hasTruckParking(tags) {
+  return Boolean(
+    tags["capacity:hgv"] ||
+      tags["parking:hgv"] === "yes" ||
+      tags.shower === "yes" ||
+      tags.showers === "yes"
+  );
+}
+
+function isTravelStopName(tags) {
+  return /truck\s*stop|travel\s*(center|centre|stop|plaza)|truck\s*plaza/.test(chainText(tags));
+}
+
+export function isRealTruckStop(tags) {
+  if (!tags) return false;
+  if (tags.amenity === "truck_stop") return tags.hgv !== "no";
+  if (tags.hgv === "no") return false;
+  if (isTruckStopChain(tags) && (tags.amenity === "fuel" || tags.highway === "services" || !tags.amenity)) {
+    return true;
+  }
+  if (TRUCK_STOP_IF_PARKING.some((pattern) => pattern.test(chainText(tags)))) {
+    return hasTruckParking(tags);
+  }
+  if (tags.highway === "services" && welcomesTrucks(tags)) return true;
+  const fuelish = tags.amenity === "fuel" || tags.highway === "services";
+  if (!fuelish) return false;
+  if (isTravelStopName(tags) && (welcomesTrucks(tags) || tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes")) {
+    return true;
+  }
+  // A diesel pump alone is not a truck stop. Keep stations that also
+  // show truck parking, showers, or dedicated truck diesel.
+  return welcomesTrucks(tags) && Boolean(tags["capacity:hgv"] || tags.shower === "yes" || tags.showers === "yes" || tags["fuel:hgv_diesel"] === "yes");
 }
 
 export const CATEGORIES = [
@@ -65,19 +121,14 @@ export const CATEGORIES = [
       {
         minZoom: 12,
         filters: [
-          'nwr["amenity"="fuel"]["hgv"~"^(yes|designated)$"]',
           'nwr["amenity"="truck_stop"]',
           'nwr["highway"="services"]["hgv"~"^(yes|designated)$"]',
+          'nwr["amenity"="fuel"]["hgv"~"^(yes|designated)$"]',
         ],
       },
     ],
     match(tags) {
-      if (tags.amenity === "truck_stop") return true;
-      if (tags.highway === "services" && welcomesTrucks(tags)) return true;
-      const isFuelOrServices = tags.amenity === "fuel" || tags.highway === "services";
-      if (isFuelOrServices && isTruckStopChain(tags)) return true;
-      if (tags.amenity === "fuel" && welcomesTrucks(tags)) return true;
-      return false;
+      return isRealTruckStop(tags);
     },
   },
   {
@@ -165,7 +216,7 @@ export const CATEGORIES = [
     shortLabel: "Fuel",
     group: "places",
     kind: "place",
-    defaultOn: true,
+    defaultOn: false,
     color: "#1f6feb",
     ink: "#ffffff",
     glyph: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2c.3.4 5.2 6.4 5.2 10.2a5.2 5.2 0 0 1-10.4 0C6.8 8.6 11.7 2.6 12 2.2z"/></svg>`,
@@ -173,17 +224,14 @@ export const CATEGORIES = [
       {
         minZoom: 12,
         filters: [
-          'nwr["amenity"="fuel"]["fuel:diesel"="yes"]',
           'nwr["amenity"="fuel"]["fuel:hgv_diesel"="yes"]',
+          'nwr["amenity"="fuel"]["hgv"~"^(yes|designated)$"]',
         ],
-      },
-      {
-        minZoom: 13,
-        filters: ['nwr["amenity"="fuel"]'],
       },
     ],
     match(tags) {
-      return tags.amenity === "fuel";
+      if (tags.amenity !== "fuel") return false;
+      return tags["fuel:hgv_diesel"] === "yes" || tags.hgv === "yes" || tags.hgv === "designated";
     },
   },
   {

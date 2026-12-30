@@ -34,8 +34,7 @@ export function hazardAreaIsTooWide(zoom, bbox) {
 
 // "all" includes every fuel station. "trucks" is truck stops,
 // diesel-tagged fuel, and the other truck POIs — a lighter query.
-export function queryMode(zoom, bbox) {
-  if (zoom >= ALL_FUEL_ZOOM && !spanTooBig(bbox, MAX_SPAN_FOR_ALL_FUEL)) return "all";
+export function queryMode() {
   return "trucks";
 }
 

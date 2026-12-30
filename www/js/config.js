@@ -12,12 +12,12 @@ export const DEFAULT_VIEW = {
 };
 
 // Farther out than this, one screen covers too much ground and the
-// free Overpass server tends to time out.
+// free Overpass server tends to time out. Saved truck stops can
+// still show farther out, because that list is already on the phone.
 export const MIN_ZOOM = 12;
+export const STOP_MIN_ZOOM = 6;
 
-// At this zoom and closer, Fuel includes every gas station.
-// Farther out, Fuel only includes stations explicitly tagged diesel.
-// Zoom 14 keeps the default highway view from filling up with car pumps.
+// Fuel stays limited to truck diesel. Ordinary car stations are not loaded.
 export const ALL_FUEL_ZOOM = 14;
 
 // A very wide monitor can still cover most of a city at zoom 13.

@@ -70,7 +70,7 @@ export function elementToHazards(element) {
 // Stops a driver can actually use on this run: truck stops, parking,
 // fuel, rest areas, and scales that sit close to the drawn route.
 export function placesAlongRoute(places, coordinates, options = {}) {
-  const categories = options.categories || ["truck_stop", "parking", "fuel", "rest_area", "weigh_station"];
+  const categories = options.categories || ["truck_stop", "parking", "rest_area", "weigh_station"];
   const maxMeters = options.maxMeters ?? 3200;
   const limit = options.limit ?? 5;
   if (!places?.length || !coordinates?.length) return [];

@@ -494,16 +494,23 @@ export function createNavUi(options) {
         state.slowHits = 0;
         paintRouteTraffic();
       });
+    if (routeWarnings) {
+      routeWarnings.hidden = false;
+      routeWarnings.textContent = "Checking low bridges and weight limits on this route…";
+    }
     checkRouteRestrictions(route, state.truck)
       .then((warnings) => {
         if (token !== state.planToken) return;
         state.routeWarnings = warnings;
         paintRouteWarnings(warnings);
       })
-      .catch(() => {
+      .catch((error) => {
         if (token !== state.planToken) return;
         state.routeWarnings = [];
-        paintRouteWarnings([]);
+        if (routeWarnings) {
+          routeWarnings.hidden = false;
+          routeWarnings.textContent = error.message || "Could not check bridges and weight limits on this route.";
+        }
       });
   }
 
@@ -868,9 +875,9 @@ export function createNavUi(options) {
     }
     routeWarnings.hidden = false;
     routeWarnings.textContent = warnings
-      .slice(0, 3)
       .map((item) => `${item.name}: ${item.reasons.join(", ")}`)
       .join(" · ");
+    routeWarnings.scrollIntoView({ block: "nearest" });
   }
 
   function readTruckForm() {

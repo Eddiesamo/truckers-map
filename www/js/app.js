@@ -2,7 +2,7 @@
 // Start here if you want to see how a tap becomes a place card.
 
 import { CATEGORIES, categoryById } from "./categories.js";
-import { DEBOUNCE_MS, DEFAULT_VIEW, HAZARD_MIN_ZOOM, MIN_ZOOM } from "./config.js";
+import { DEBOUNCE_MS, DEFAULT_VIEW, HAZARD_MIN_ZOOM, MIN_ZOOM, STOP_MIN_ZOOM } from "./config.js";
 import { searchPlaces } from "./geocode.js";
 import { hideDetails, showDetails } from "./details.js";
 import {
@@ -18,6 +18,7 @@ import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
 import { formatPlace, placesAlongRoute } from "./places.js";
+import { loadUsTruckStops, truckStopCatalog, truckStopsInBounds } from "./truck-stops.js";
 
 const statusEl = document.querySelector("#status");
 const retryButton = document.querySelector("#retry-btn");
@@ -37,6 +38,7 @@ const basemapSatelliteButton = document.querySelector("#basemap-satellite");
 const state = {
   layers: loadLayers(),
   places: [],
+  truckStops: [],
   hazards: [],
   exits: [],
   selectedId: null,
@@ -70,7 +72,11 @@ buildBasemapTabs();
 map.on("style", () => {
   draw();
 });
-map.on("moveend", scheduleRefresh);
+map.on("moveend", () => {
+  draw();
+  updateStatus();
+  scheduleRefresh();
+});
 map.on("click", () => {
   hideSearchResults();
   hideDetails();
@@ -120,6 +126,16 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
 }
 
+loadUsTruckStops()
+  .then((stops) => {
+    state.truckStops = stops;
+    draw();
+    updateStatus();
+    paintRouteStops();
+  })
+  .catch(() => {
+    state.truckStops = [];
+  });
 scheduleRefresh();
 registerServiceWorker();
 
@@ -249,7 +265,9 @@ function paintRouteStops() {
     routeStopList.replaceChildren();
     return;
   }
-  const hits = placesAlongRoute(state.places, route.coordinates);
+  const hits = placesAlongRoute([...truckStopCatalog(), ...state.places], route.coordinates, {
+    categories: ["truck_stop", "parking", "rest_area", "weigh_station"],
+  });
   routeStops.hidden = hits.length === 0;
   routeStopList.replaceChildren();
   for (const hit of hits) {
@@ -326,10 +344,16 @@ async function refresh() {
 
 function visiblePlaces() {
   const bounds = map.getBounds().pad(0.05);
-  return state.places.filter((place) => {
+  const zoom = map.getZoom();
+  const stops = state.layers.truck_stop && zoom >= STOP_MIN_ZOOM
+    ? truckStopsInBounds(bounds, zoom, state.truckStops)
+    : [];
+  const others = state.places.filter((place) => {
+    if (place.category === "truck_stop") return false;
     if (!state.layers[place.category]) return false;
     return bounds.contains([place.lat, place.lon]);
   });
+  return [...stops, ...others];
 }
 
 function visibleHazards() {
@@ -387,15 +411,21 @@ function draw() {
 function updateStatus() {
   retryButton.hidden = !state.error;
   if (state.loading) {
-    setStatus("Loading nearby stops…");
+    const stops = countVisible().truck_stop || 0;
+    setStatus(stops ? `${stops} stops · Loading parking and scales…` : "Loading nearby stops…");
     return;
   }
   if (state.error) {
     setStatus(state.error);
     return;
   }
+  if (map.getZoom() < STOP_MIN_ZOOM) {
+    setStatus("Zoom in to see truck stops.");
+    return;
+  }
   if (areaIsTooWide(map.getZoom(), boundsToBbox(map.getBounds()))) {
-    setStatus("Zoom in to see truck stops and parking.");
+    const stops = countVisible().truck_stop || 0;
+    setStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales.");
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {
@@ -405,7 +435,7 @@ function updateStatus() {
   const counts = countVisible();
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   if (total === 0) {
-    setStatus("No tagged stops in this view. Try a highway.");
+    setStatus("No truck stops in this view. Zoom out toward the highway.");
     return;
   }
   const parts = [];
@@ -413,16 +443,7 @@ function updateStatus() {
     if (!state.layers[category.id] || !counts[category.id]) continue;
     parts.push(`${counts[category.id]} ${category.shortLabel.toLowerCase()}`);
   }
-  let text = parts.join(" · ");
-  if (state.reduced && state.layers.fuel) {
-    text += " · Fuel list shortened.";
-  } else if (state.mode === "trucks" && state.layers.fuel) {
-    text += " · Zoom in for more fuel.";
-  }
-  if (map.getZoom() < 14 && state.layers.low_clearance) {
-    text += " · Zoom in for bridge heights.";
-  }
-  setStatus(text);
+  setStatus(parts.join(" · ") || "No truck stops in this view.");
 }
 
 function countVisible() {
@@ -499,7 +520,8 @@ function hideSearchResults() {
 }
 
 function goTo(result) {
-  map.flyTo([result.lat, result.lon], 13);
+  const city = ["city", "town", "village", "administrative", "municipality"].includes(result.kind);
+  map.flyTo([result.lat, result.lon], city ? 9 : 13);
 }
 
 function registerServiceWorker() {

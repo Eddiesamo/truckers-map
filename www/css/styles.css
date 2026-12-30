@@ -430,6 +430,8 @@ body.nav-mode .layers-drawer {
   background: rgba(239, 68, 68, 0.16);
   color: #fecaca;
   font-weight: 700;
+  max-height: 11rem;
+  overflow: auto;
 }
 
 .facts {
