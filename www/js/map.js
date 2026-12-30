@@ -1208,6 +1208,8 @@ function applyDrivingView(gl, on) {
     const quiet =
       layer.id === "building" ||
       extrusion ||
+      layer.id.includes("hatching") ||
+      layer.id === "road_area_pattern" ||
       layer.id === "highway-name-minor" ||
       layer.id.startsWith("poi") ||
       layer.id.startsWith("place_suburb") ||

@@ -1150,6 +1150,7 @@ export function createNavUi(options) {
     keepScreenAwake(false);
     if (keepRoute && state.route) routeLayer.fit();
     closePlanner();
+    onRouteChange?.(null);
   }
 
   let wakeLock = null;

@@ -92,6 +92,7 @@ function stubStyle() {
         paint: { "text-color": "#000" },
       },
       { id: "poi_r1", type: "symbol", paint: { "text-color": "#666" } },
+      { id: "building", type: "fill", paint: { "fill-color": "#ccc", "fill-outline-color": "#fff" } },
       {
         id: "building-3d",
         type: "fill-extrusion",
@@ -107,10 +108,11 @@ test("commercial style turns land and water into a light driving theme", () => {
   const water = style.layers.find((layer) => layer.id === "water");
   assert.equal(background.paint["background-color"], MAP_THEME.land);
   assert.equal(water.paint["fill-color"], MAP_THEME.water);
-  assert.equal(MAP_THEME.land, "#f7f6f2");
+  assert.equal(MAP_THEME.land, "#f3f0e8");
   assert.equal(MAP_THEME.motorway, "#7a5fbf");
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
   assert.equal(style.layers.find((layer) => layer.id === "building-3d").layout.visibility, "none");
+  assert.equal(style.layers.find((layer) => layer.id === "building").paint["fill-outline-color"], MAP_THEME.building);
   const waterLabel = style.layers.find((layer) => layer.id === "waterway_line_label");
   assert.equal(waterLabel.paint["line-color"], undefined);
   assert.equal(style.layers.find((layer) => layer.id === "waterway_river").paint["line-color"], MAP_THEME.waterway);
@@ -161,6 +163,6 @@ test("the active route stays a thin blue line that leaves the road visible", () 
 test("night style darkens land and keeps purple highways", () => {
   const style = applyCommercialGpsStyle(stubStyle(), { night: true });
   const background = style.layers.find((layer) => layer.id === "background");
-  assert.equal(background.paint["background-color"], "#1b2430");
-  assert.equal(roadPaintFor(style, "road_motorway"), "#b7a4ef");
+  assert.equal(background.paint["background-color"], "#3a4654");
+  assert.equal(roadPaintFor(style, "road_motorway"), "#c4b4f5");
 });
