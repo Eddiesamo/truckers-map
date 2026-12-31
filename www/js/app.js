@@ -79,7 +79,11 @@ const state = {
   driver: null,
 };
 
-const map = await createMap(document.querySelector("#map"), DEFAULT_VIEW);
+const savedStart = loadLastLocation();
+const startView = savedStart
+  ? { lat: savedStart.lat, lng: savedStart.lon, zoom: 13 }
+  : DEFAULT_VIEW;
+const map = await createMap(document.querySelector("#map"), startView);
 const markers = createMarkerLayer(map);
 const hazardLayer = createHazardLayer(map);
 const routeLayer = createRouteLayer(map);
@@ -100,6 +104,12 @@ const nav = createNavUi({
     renderHazards(hazardLayer, visibleHazards(), visibleExits(), state.selectedId, selectFeature, nextExitId());
   },
 });
+
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
+}
 
 buildLayerButtons();
 buildQuickFilters();
@@ -147,20 +157,40 @@ document.querySelector("#truck-save")?.addEventListener("click", () => {
   setTimeout(paintTruckChip, 0);
 });
 paintTruckChip();
+function loadLastLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("truckers-map-last-location"));
+    if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+      return { lat: saved.lat, lon: saved.lon };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function centerOnDriver() {
   if (nav.isNavigating()) return;
-  setStatus("Finding your location…");
+  const saved = state.driver || loadLastLocation();
+  if (saved) {
+    state.driver = saved;
+    map.setView?.([saved.lat, saved.lon], Math.max(map.getZoom(), 13), { animate: false });
+    paintNearbyStops();
+    setStatus("Showing your last location. Updating GPS…");
+  } else {
+    setStatus("Finding your location…");
+  }
   map.locate({
     setView: true,
+    jump: !saved,
     maxZoom: 13,
-    enableHighAccuracy: true,
-    timeout: 12000,
     onLocated(fix) {
       state.driver = fix;
       nav.rememberLocation?.(fix);
       paintNearbyStops();
       checkScales(fix);
       watchDriver();
+      setStatus("Location updated.");
     },
   });
 }
@@ -222,12 +252,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-let refreshTimer = null;
-function scheduleRefresh() {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
-}
-
 loadUsTruckStops()
   .then((stops) => {
     state.truckStops = stops;
@@ -239,7 +263,8 @@ loadUsTruckStops()
   .catch(() => {
     state.truckStops = [];
   });
-scheduleRefresh();
+// Let the local map and truck stops paint before the slower place server.
+setTimeout(scheduleRefresh, 900);
 registerServiceWorker();
 
 function loadLayers() {
@@ -1045,6 +1070,14 @@ function goTo(result) {
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  if (local) {
+    // Live Server should always show the files just saved, not an old cache.
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const registration of registrations) registration.unregister();
+    });
+    return;
+  }
   navigator.serviceWorker.register("./sw.js").catch((error) => {
     console.warn("Service worker was not installed.", error);
   });
