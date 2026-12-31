@@ -28,7 +28,7 @@ The map opens on your current location. Truck stops for the whole United States 
 To check the tag logic and the navigation math without a browser:
 
 ```bash
-node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs tests/geocode.test.mjs
+node --test tests/places.test.mjs tests/nav.test.mjs tests/style.test.mjs tests/geocode.test.mjs tests/reports.test.mjs tests/favorites.test.mjs tests/sky.test.mjs tests/brands.test.mjs
 ```
 
 The navigation tests also cover the truck profile, Valhalla route parsing, speed-limit tags, and restriction conflicts.

@@ -8,6 +8,7 @@ This is the path to a TestFlight beta. The map itself is ready to wrap. The App 
 - Search that suggests addresses as you type
 - Night, day, and satellite maps
 - Turn-by-turn guidance, speed, speed limit, and next truck stops
+- Diesel averages, parking counts, showers, and weigh-station open/closed reports
 - Privacy page at `www/privacy.html`
 
 ## What still needs a person with the Apple account
@@ -34,5 +35,6 @@ npx cap open ios
 ## Beta limits to tell testers
 
 - Routing uses public Valhalla and falls back to a car route if that server is busy.
-- Fuel prices, live parking counts, and weigh-station open/closed status are not in this beta.
+- Diesel prices are weekly regional averages unless a driver reports the pump price. Parking and showers show when tagged or reported.
+- Weigh-station open/closed status comes from driver reports on this phone.
 - Posted signs still win over any route warning.

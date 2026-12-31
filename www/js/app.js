@@ -26,7 +26,7 @@ import { createNavUi } from "./nav-ui.js";
 import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, loadWeighStations, queryMode } from "./overpass.js";
 import { areaDieselPrice, loadDieselPrices } from "./diesel.js";
 import { isFavorite, loadFavorites, toggleFavorite } from "./favorites.js";
-import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute, showerLabel } from "./places.js";
+import { formatPlace, metersBetween, nearestTruckStops, nearbyStopBits, placesAlongRoute, showerLabel } from "./places.js";
 import { dieselLabel, formatReportAge, parkingLabel, saveReport, saveScaleReport, scaleStatus } from "./reports.js";
 import { nearbyScales, passByUpdate } from "./scales.js";
 import { formatProfileSummary, loadTruckProfile } from "./truck-profile.js";
@@ -211,19 +211,32 @@ function paintNearbyStops() {
     button.innerHTML = `<strong></strong><span></span>`;
     button.querySelector("strong").textContent = name;
     const live = liveStopInfo(hit.place);
-    button.querySelector("span").textContent = [
-      formatDistance(hit.meters),
-      live.diesel || "Diesel price not reported",
-      live.parking || "Parking not reported",
-      live.showers,
-    ].join(" · ");
+    button.querySelector("span").textContent = nearbyStopBits({
+      distance: formatDistance(hit.meters),
+      diesel: live.diesel,
+      parking: live.parking,
+      showers: live.showers,
+    }).join(" · ");
     button.addEventListener("click", () => selectFeature(hit.place));
     nearbyStopList.appendChild(button);
   }
   nearbyStops.hidden = hits.length === 0;
   if (hits.length && state.loading) {
     setStatus(`${hits.length} nearby stops · Loading parking and scales…`);
+  } else if (!state.loading) {
+    updateStatus();
   }
+}
+
+function nearbyStopCount() {
+  if (!state.driver || nav.isNavigating?.() || map.getZoom() < 9) return 0;
+  return nearestTruckStops(truckStopCatalog(), state.driver, 4).length;
+}
+
+function withNearbyStatus(text) {
+  const nearby = nearbyStopCount();
+  if (!nearby || /nearby/i.test(text)) return text;
+  return `${nearby} nearby stop${nearby === 1 ? "" : "s"} · ${text}`;
 }
 
 locateButton.addEventListener("click", () => {
@@ -456,7 +469,15 @@ function paintNavStops(route) {
   navStopList.replaceChildren();
   for (const hit of hits) {
     const row = document.createElement("p");
-    row.textContent = `${formatPlace(hit.place).title} · ${formatDistance(hit.away)}`;
+    const live = liveStopInfo(hit.place);
+    row.innerHTML = `<strong></strong><span></span>`;
+    row.querySelector("strong").textContent = formatPlace(hit.place).title;
+    row.querySelector("span").textContent = nearbyStopBits({
+      distance: formatDistance(hit.away),
+      diesel: live.diesel,
+      parking: live.parking,
+      showers: live.showers,
+    }).join(" · ");
     navStopList.appendChild(row);
   }
   navStops.hidden = hits.length === 0;
@@ -640,7 +661,7 @@ function visibleExits() {
   return kept;
 }
 
-function selectFeature(place) {
+function selectFeature(place, options = {}) {
   hideSearchResults();
   nav.closePlanner?.();
   state.selectedId = place.id;
@@ -667,6 +688,7 @@ function selectFeature(place) {
       scaleStatus: live.scaleStatus,
       scaleReport: live.scaleReport,
       formatReportAge,
+      keepReportOpen: Boolean(options.keepReportOpen),
       onSave(selected) {
         toggleFavorite({
           id: selected.id,
@@ -687,7 +709,7 @@ function selectFeature(place) {
         if (values.showers === "yes" || values.showers === "no") patch.showers = values.showers;
         saveReport(place.id, patch);
         paintNearbyStops();
-        selectFeature(place);
+        selectFeature(place, { keepReportOpen: true });
       },
       onScale(selected, status) {
         markScale(place, status);
@@ -723,7 +745,7 @@ function liveStopInfo(place) {
   return {
     diesel: live.tags.diesel_label,
     parking: live.tags.parking_label,
-    showers: live.tags.shower_label || "Showers not tagged",
+    showers: live.tags.shower_label || "",
   };
 }
 
@@ -846,8 +868,8 @@ function updateStatus() {
   if (areaIsTooWide(map.getZoom(), boundsToBbox(map.getBounds()))) {
     const stops = countVisible().truck_stop || 0;
     const scales = countVisible().weigh_station || 0;
-    if (scales) setStatus(`${stops} stops · ${scales} weigh`);
-    else setStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales.");
+    if (scales) setStatus(withNearbyStatus(`${stops} stops · ${scales} weigh station${scales === 1 ? "" : "s"}`));
+    else setStatus(withNearbyStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales."));
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {
@@ -864,9 +886,21 @@ function updateStatus() {
   for (const category of CATEGORIES) {
     if (category.kind !== "place") continue;
     if (!state.layers[category.id] || !counts[category.id]) continue;
-    parts.push(`${counts[category.id]} ${category.shortLabel.toLowerCase()}`);
+    parts.push(`${counts[category.id]} ${statusWord(category, counts[category.id])}`);
   }
-  setStatus(parts.join(" · ") || "No truck stops in this view.");
+  setStatus(withNearbyStatus(parts.join(" · ") || "No truck stops in this view."));
+}
+
+function statusWord(category, count) {
+  const words = {
+    truck_stop: count === 1 ? "stop" : "stops",
+    weigh_station: count === 1 ? "weigh station" : "weigh stations",
+    rest_area: count === 1 ? "rest area" : "rest areas",
+    parking: "parking",
+    fuel: "fuel stops",
+    truck_repair: count === 1 ? "repair shop" : "repair shops",
+  };
+  return words[category.id] || category.shortLabel.toLowerCase();
 }
 
 function countVisible() {

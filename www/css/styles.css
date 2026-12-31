@@ -573,7 +573,7 @@ body.nav-mode .nearby-stops {
   z-index: 880;
   left: 12px;
   bottom: calc(188px + env(safe-area-inset-bottom));
-  width: min(280px, calc(100% - 24px));
+  width: min(300px, calc(100% - 24px));
   padding: 10px 12px;
   border-radius: 14px;
   background: rgba(12, 18, 24, 0.94);
@@ -589,6 +589,18 @@ body.nav-mode .nearby-stops {
 .nav-stops > p {
   margin-bottom: 6px;
   font-size: 13px;
+}
+
+.nav-stops #nav-stop-list p {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.nav-stops #nav-stop-list span {
+  color: #b7c3d0;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 body.night-map #map {
@@ -627,6 +639,17 @@ body.night-map #map {
 }
 #scale-open, #details-scale-open { background: #14532d; color: #dcfce7; }
 #scale-closed, #details-scale-closed { background: #7f1d1d; color: #fff7ed; }
+
+.details-report-toggle {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #243140;
+  color: #fff;
+  font-weight: 800;
+}
 
 .details-report,
 .details-scale {
@@ -1636,8 +1659,21 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   #truck-btn { display: none; }
   .topbar { gap: 8px; padding: 8px; }
   .layers { grid-template-columns: 1fr 1fr; }
+  .quick-filters {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .quick-filters::-webkit-scrollbar { display: none; }
+  .quick-filters button {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
   .leaflet-top.leaflet-right {
-    top: calc(300px + env(safe-area-inset-top));
+    top: calc(188px + env(safe-area-inset-top));
   }
   .details {
     top: calc(228px + env(safe-area-inset-top));
@@ -1652,8 +1688,13 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   }
   .nearby-stops {
     bottom: calc(156px + env(safe-area-inset-bottom));
-    max-height: 168px;
+    max-height: min(38dvh, 268px);
     overflow: auto;
+  }
+  .nearby-stops button {
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 6px 10px;
   }
   body.details-open .nearby-stops { display: none; }
   body.nav-mode .nav-stops {
@@ -1674,7 +1715,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   .nav-banner { grid-template-columns: 1fr; gap: 6px; }
   .nav-maneuver { min-width: 0; grid-template-columns: auto 1fr auto; }
   .nav-trip { padding: 8px 10px; }
-  .truck-panel { top: calc(300px + env(safe-area-inset-top)); }
+  .truck-panel { top: calc(188px + env(safe-area-inset-top)); }
   .truck-grid { grid-template-columns: 1fr; }
   #nav-distance { font-size: 20px; }
   #nav-street { font-size: 18px; }
@@ -1692,7 +1733,7 @@ body.nav-mode .maplibregl-ctrl-bottom-right {
   .nav-speed, .nav-limit { width: 58px; height: 58px; }
   #nav-eta { font-size: 18px; }
   .maplibregl-ctrl-top-right {
-    top: calc(300px + env(safe-area-inset-top));
+    top: calc(188px + env(safe-area-inset-top));
   }
 }
 

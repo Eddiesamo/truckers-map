@@ -742,6 +742,7 @@ export function createNavUi(options) {
     bottombar.hidden = true;
     paintCamera();
     enterCloseView();
+    paintKnownFix();
     speak(simulate ? "Starting simulated navigation." : "Starting navigation.");
     keepScreenAwake(true);
 
@@ -768,10 +769,27 @@ export function createNavUi(options) {
         });
       },
       () => {
-        navInstruction.textContent = "Waiting for GPS.";
+        if (!state.lastFix) navInstruction.textContent = "Waiting for GPS.";
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
+  }
+
+  function paintKnownFix() {
+    const known = state.lastFix || knownLocation() || state.start;
+    const start = state.route?.coordinates?.[0];
+    const at = known && Number.isFinite(known.lat) && Number.isFinite(known.lon)
+      ? known
+      : start;
+    if (!at || !Number.isFinite(at.lat) || !Number.isFinite(at.lon)) return;
+    onFix({
+      lat: at.lat,
+      lon: at.lon,
+      heading: Number.isFinite(at.heading) ? at.heading : undefined,
+      speedMps: 0,
+      accuracy: at.accuracy,
+      time: Date.now(),
+    });
   }
 
   function closePlannerForNav() {
