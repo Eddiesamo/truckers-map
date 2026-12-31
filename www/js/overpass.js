@@ -15,6 +15,7 @@ import {
   REQUEST_GAP_MS,
 } from "./config.js";
 import { filtersForZoom } from "./categories.js";
+import { dedupeClearances } from "./hazards.js";
 import { dedupePlaces, elementToHazards, elementToPlace } from "./places.js";
 
 const coverage = [];
@@ -103,7 +104,7 @@ export function hazardsFromPayload(payload) {
     }
     hazards.push(...elementToHazards(element));
   }
-  return { hazards, exits };
+  return { hazards: dedupeClearances(hazards), exits };
 }
 
 function num(value) {

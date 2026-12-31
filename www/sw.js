@@ -6,7 +6,7 @@
 // After you edit the app, change CACHE below. Phones drop the old
 // files and download the new ones on the next visit.
 
-const CACHE = "truckers-map-shell-v49";
+const CACHE = "truckers-map-shell-v50";
 const TILE_CACHE = "truckers-map-tiles-v1";
 const TILE_LIMIT = 900;
 

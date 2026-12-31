@@ -523,6 +523,7 @@ function createGlHazardLayer(gl, whenReady) {
   let clickBound = false;
   let current = [];
   let onSelect = () => {};
+  let markerSignature = "";
 
   function ensureLayers() {
     if (gl.getSource("restricted-roads")) return;
@@ -567,6 +568,20 @@ function createGlHazardLayer(gl, whenReady) {
     setHazards(hazards, exits, selectedId, selectHandler, nextExitId = null) {
       current = hazards;
       onSelect = selectHandler;
+      const signature = [
+        selectedId || "",
+        nextExitId || "",
+        ...(hazards || []).map((hazard) => hazard.id),
+        ...(exits || []).map((exit) => exit.id),
+      ].join("|");
+      if (signature === markerSignature && markers.length) {
+        whenReady(() => {
+          ensureLayers();
+          gl.getSource("restricted-roads")?.setData(hazardLineData(hazards));
+        });
+        return;
+      }
+      markerSignature = signature;
       whenReady(() => {
         ensureLayers();
         bindClick();
@@ -591,7 +606,12 @@ function createGlHazardLayer(gl, whenReady) {
             onSelect(hazard);
           });
           markers.push(
-            new maplibregl.Marker({ element: el, anchor: "center" })
+            new maplibregl.Marker({
+              element: el,
+              anchor: "center",
+              pitchAlignment: "map",
+              rotationAlignment: "map",
+            })
               .setLngLat([hazard.lon, hazard.lat])
               .addTo(gl)
           );
