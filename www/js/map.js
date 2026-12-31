@@ -523,6 +523,7 @@ function createGlHazardLayer(gl, whenReady) {
   let clickBound = false;
   let current = [];
   let onSelect = () => {};
+  let markerSignature = "";
 
   function ensureLayers() {
     if (gl.getSource("restricted-roads")) return;
@@ -567,6 +568,20 @@ function createGlHazardLayer(gl, whenReady) {
     setHazards(hazards, exits, selectedId, selectHandler, nextExitId = null) {
       current = hazards;
       onSelect = selectHandler;
+      const signature = [
+        selectedId || "",
+        nextExitId || "",
+        ...(hazards || []).map((hazard) => hazard.id),
+        ...(exits || []).map((exit) => exit.id),
+      ].join("|");
+      if (signature === markerSignature && markers.length) {
+        whenReady(() => {
+          ensureLayers();
+          gl.getSource("restricted-roads")?.setData(hazardLineData(hazards));
+        });
+        return;
+      }
+      markerSignature = signature;
       whenReady(() => {
         ensureLayers();
         bindClick();
@@ -1161,7 +1176,9 @@ function renderLeafletMarkers(layer, places, selectedId, onSelect) {
 }
 
 function pinSize(category) {
-  return category.id === "truck_stop" ? 48 : 42;
+  if (category.id === "truck_stop") return 48;
+  if (category.id === "weigh_station") return 46;
+  return 42;
 }
 
 function pinElement(category, place, selectedId) {
@@ -1170,7 +1187,7 @@ function pinElement(category, place, selectedId) {
   const el = document.createElement("div");
   el.className = "pin-wrap";
   if (brand) {
-    el.innerHTML = `<span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span>`;
+    el.innerHTML = `<span class="pin-body"><span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span></span>`;
     el.style.width = "54px";
     el.style.height = "28px";
   } else {
@@ -1178,7 +1195,7 @@ function pinElement(category, place, selectedId) {
     const inner = category.glyph.startsWith("<")
       ? category.glyph
       : `<span class="pin-letter">${category.glyph}</span>`;
-    el.innerHTML = `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>`;
+    el.innerHTML = `<span class="pin-body"><span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span></span>`;
     el.style.width = `${size}px`;
     el.style.height = `${size}px`;
   }
@@ -1193,7 +1210,7 @@ function paintScaleChip(el, place) {
   if (!chip) {
     chip = document.createElement("span");
     chip.className = "scale-chip";
-    el.appendChild(chip);
+    (el.querySelector(".pin-body") || el).appendChild(chip);
   }
   const closed = place.scaleStatus === "closed";
   chip.textContent = closed ? "CLOSED" : "OPEN";
@@ -1269,7 +1286,7 @@ function pinIcon(category, place, selectedId) {
   if (brand) {
     return L.divIcon({
       className: "pin-wrap",
-      html: `<span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span>`,
+      html: `<span class="pin-body"><span class="brand-pin${selected}" style="background:${brand.bg};color:${brand.fg}" title="${escapeHtml(formatTitle(place))}">${escapeHtml(brand.label)}</span></span>`,
       iconSize: [54, 28],
       iconAnchor: [27, 14],
     });
@@ -1283,7 +1300,7 @@ function pinIcon(category, place, selectedId) {
     : "";
   return L.divIcon({
     className: "pin-wrap",
-    html: `<span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>${chip}`,
+    html: `<span class="pin-body"><span class="pin${selected}" style="width:${size}px;height:${size}px;background:${category.color};color:${category.ink}" title="${escapeHtml(formatTitle(place))}">${inner}</span>${chip}</span>`,
     iconSize: place.category === "weigh_station" ? [54, 58] : [size, size],
     iconAnchor: place.category === "weigh_station" ? [27, 21] : [size / 2, size / 2],
   });

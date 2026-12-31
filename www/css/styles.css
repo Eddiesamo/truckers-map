@@ -707,7 +707,10 @@ body.night-map #map {
   font-size: 12px;
   font-weight: 600;
 }
-.pin-wrap { position: relative; }
+.pin-body {
+  position: relative;
+  display: block;
+}
 .scale-chip {
   position: absolute;
   left: 50%;

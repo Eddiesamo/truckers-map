@@ -15,6 +15,7 @@ import {
   REQUEST_GAP_MS,
 } from "./config.js";
 import { filtersForZoom } from "./categories.js";
+import { dedupeClearances } from "./hazards.js";
 import { dedupePlaces, elementToHazards, elementToPlace } from "./places.js";
 
 const coverage = [];
@@ -48,6 +49,11 @@ export function filtersForMode(mode) {
 
 export function hazardFiltersForZoom(zoom) {
   return filtersForZoom(zoom, { hazards: true });
+}
+
+export function buildWeighQuery(bbox) {
+  const box = `(${num(bbox.south)},${num(bbox.west)},${num(bbox.north)},${num(bbox.east)})`;
+  return `/* Truckers Map scales */\n[out:json][timeout:25];\n(\n  nwr["amenity"="weighbridge"]${box};\n  nwr["highway"="weigh_station"]${box};\n  nwr["enforcement"="weight"]${box};\n);\nout center tags;`;
 }
 
 export function buildQuery(bbox, mode) {
@@ -103,7 +109,7 @@ export function hazardsFromPayload(payload) {
     }
     hazards.push(...elementToHazards(element));
   }
-  return { hazards, exits };
+  return { hazards: dedupeClearances(hazards), exits };
 }
 
 function num(value) {
@@ -220,6 +226,11 @@ async function download(bbox, mode, signal) {
 
 // Returns the places for this view. `reduced` means the full fuel
 // query was skipped or failed and only the lighter query ran.
+export async function loadWeighStations(bbox, { signal } = {}) {
+  const payload = await downloadPayload(buildWeighQuery(expandBbox(bbox, 0.15)), signal);
+  return placesFromPayload(payload).filter((place) => place.category === "weigh_station");
+}
+
 export async function loadPlaces(bbox, mode, { signal } = {}) {
   const cached = findCoverage(coverage, bbox, mode);
   if (cached) {

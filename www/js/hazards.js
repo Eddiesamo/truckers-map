@@ -119,3 +119,36 @@ export function clearanceBadge(tags) {
   if (!parsed) return "";
   return formatClearance(parsed);
 }
+
+// OSM often tags the same underpass on the bridge and on the road
+// under it. Keep one badge per height when those copies sit together.
+export function dedupeClearances(hazards) {
+  const kept = [];
+  for (const hazard of hazards) {
+    if (hazard.category !== "low_clearance") {
+      kept.push(hazard);
+      continue;
+    }
+    const badge = clearanceBadge(hazard.tags);
+    const duplicate = kept.find((other) => {
+      if (other.category !== "low_clearance") return false;
+      if (clearanceBadge(other.tags) !== badge) return false;
+      return metersBetween(other, hazard) <= 80;
+    });
+    if (!duplicate) kept.push(hazard);
+  }
+  return kept;
+}
+
+function metersBetween(a, b) {
+  const earth = 6371000;
+  const toRadians = (degrees) => (degrees * Math.PI) / 180;
+  const dLat = toRadians(b.lat - a.lat);
+  const dLon = toRadians(b.lon - a.lon);
+  const lat1 = toRadians(a.lat);
+  const lat2 = toRadians(b.lat);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * earth * Math.asin(Math.min(1, Math.sqrt(h)));
+}

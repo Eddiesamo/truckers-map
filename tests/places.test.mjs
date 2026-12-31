@@ -161,6 +161,23 @@ test("the unnamed pump beside Pilot merges into the named truck stop", () => {
   assert.equal(fuel[0].tags.hgv, "yes");
 });
 
+test("the same Pilot mapped under two names becomes one stop", () => {
+  const lot = elementToPlace({
+    type: "way",
+    id: 21,
+    center: { lat: 41.5, lon: -93.6 },
+    tags: { name: "Pilot Travel Center", brand: "Pilot", amenity: "fuel", hgv: "yes" },
+  });
+  const desk = elementToPlace({
+    type: "node",
+    id: 22,
+    lat: 41.5002,
+    lon: -93.6002,
+    tags: { name: "Pilot", brand: "Pilot", amenity: "fuel", hgv: "yes" },
+  });
+  assert.equal(dedupePlaces([lot, desk]).length, 1);
+});
+
 test("Love's and TA a few hundred meters apart stay separate", () => {
   const loves = elementToPlace({
     type: "way",
@@ -308,6 +325,32 @@ test("hazard overlays wait until the map is closer", () => {
   assert.equal(filtersForZoom(12, { hazards: true }).length, 0);
   assert.ok(filtersForZoom(13, { hazards: true }).some((line) => line.includes("hgv")));
   assert.ok(filtersForZoom(14, { hazards: true }).some((line) => line.includes("maxheight")));
+});
+
+test("the same low bridge tagged twice becomes one height badge", () => {
+  const parsed = hazardsFromPayload({
+    elements: [
+      {
+        type: "way",
+        id: 11,
+        tags: { highway: "primary", maxheight: "3.9" },
+        geometry: [
+          { lat: 41.01, lon: -93.27 },
+          { lat: 41.0102, lon: -93.27 },
+        ],
+      },
+      {
+        type: "way",
+        id: 12,
+        tags: { highway: "primary", maxheight: "3.9" },
+        geometry: [
+          { lat: 41.0101, lon: -93.2701 },
+          { lat: 41.0103, lon: -93.2701 },
+        ],
+      },
+    ],
+  });
+  assert.equal(parsed.hazards.filter((item) => item.category === "low_clearance").length, 1);
 });
 
 test("hazard payload keeps exit refs and restriction geometry", () => {
