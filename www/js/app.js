@@ -105,6 +105,12 @@ const nav = createNavUi({
   },
 });
 
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
+}
+
 buildLayerButtons();
 buildQuickFilters();
 buildBasemapTabs();
@@ -245,12 +251,6 @@ document.addEventListener("keydown", (event) => {
     if (!nav.isNavigating()) nav.closePlanner();
   }
 });
-
-let refreshTimer = null;
-function scheduleRefresh() {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(refresh, DEBOUNCE_MS);
-}
 
 loadUsTruckStops()
   .then((stops) => {
