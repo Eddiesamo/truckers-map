@@ -23,7 +23,7 @@ import {
 } from "./map.js";
 import { formatDistance } from "./nav.js";
 import { createNavUi } from "./nav-ui.js";
-import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, queryMode } from "./overpass.js";
+import { areaIsTooWide, hazardAreaIsTooWide, loadHazards, loadPlaces, loadWeighStations, queryMode } from "./overpass.js";
 import { areaDieselPrice, loadDieselPrices } from "./diesel.js";
 import { isFavorite, loadFavorites, toggleFavorite } from "./favorites.js";
 import { formatPlace, metersBetween, nearestTruckStops, placesAlongRoute, showerLabel } from "./places.js";
@@ -66,6 +66,7 @@ let activeScale = null;
 const state = {
   layers: loadLayers(),
   places: [],
+  weighStations: [],
   truckStops: [],
   hazards: [],
   exits: [],
@@ -501,6 +502,7 @@ async function refresh() {
     state.reduced = false;
     draw();
     updateStatus();
+    void refreshWeighStations(bbox);
     return;
   }
 
@@ -516,6 +518,7 @@ async function refresh() {
     const result = await loadPlaces(bbox, mode, { signal: controller.signal });
     if (token !== state.token) return;
     state.places = result.places;
+    rememberWeighStations(result.places);
     state.mode = result.mode;
     state.reduced = result.reduced;
     if (!hazardAreaIsTooWide(zoom, bbox)) {
@@ -546,21 +549,47 @@ async function refresh() {
   }
 }
 
+function rememberWeighStations(places) {
+  for (const place of places) {
+    if (place.category !== "weigh_station") continue;
+    const index = state.weighStations.findIndex((other) => other.id === place.id);
+    if (index === -1) state.weighStations.push(place);
+    else state.weighStations[index] = place;
+  }
+}
+
+async function refreshWeighStations(bbox) {
+  if (!state.layers.weigh_station) return;
+  const span = Math.max(bbox.north - bbox.south, bbox.east - bbox.west);
+  if (map.getZoom() < 7 || span > 6) return;
+  try {
+    const stations = await loadWeighStations(bbox);
+    rememberWeighStations(stations);
+    draw();
+    updateStatus();
+  } catch {
+    // Keep any scales already on the map if the scale server is busy.
+  }
+}
+
 function visiblePlaces() {
   const bounds = map.getBounds().pad(0.05);
   const zoom = map.getZoom();
   const stops = state.layers.truck_stop && zoom >= STOP_MIN_ZOOM
     ? truckStopsInBounds(bounds, zoom, state.truckStops)
     : [];
+  const scales = state.layers.weigh_station && zoom >= 7
+    ? state.weighStations.filter((place) => bounds.contains([place.lat, place.lon]))
+    : [];
   const others = state.places.filter((place) => {
-    if (place.category === "truck_stop") return false;
+    if (place.category === "truck_stop" || place.category === "weigh_station") return false;
     if (!state.layers[place.category]) return false;
     const category = categoryById(place.category);
     const minZoom = category?.queries?.[0]?.minZoom ?? MIN_ZOOM;
     if (zoom < minZoom) return false;
     return bounds.contains([place.lat, place.lon]);
   });
-  return [...stops, ...others];
+  return [...stops, ...scales, ...others];
 }
 
 function visibleHazards() {
@@ -816,7 +845,9 @@ function updateStatus() {
   }
   if (areaIsTooWide(map.getZoom(), boundsToBbox(map.getBounds()))) {
     const stops = countVisible().truck_stop || 0;
-    setStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales.");
+    const scales = countVisible().weigh_station || 0;
+    if (scales) setStatus(`${stops} stops · ${scales} weigh`);
+    else setStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales.");
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {

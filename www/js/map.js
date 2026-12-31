@@ -1176,7 +1176,9 @@ function renderLeafletMarkers(layer, places, selectedId, onSelect) {
 }
 
 function pinSize(category) {
-  return category.id === "truck_stop" ? 48 : 42;
+  if (category.id === "truck_stop") return 48;
+  if (category.id === "weigh_station") return 46;
+  return 42;
 }
 
 function pinElement(category, place, selectedId) {
