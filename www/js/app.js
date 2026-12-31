@@ -555,6 +555,9 @@ function visiblePlaces() {
   const others = state.places.filter((place) => {
     if (place.category === "truck_stop") return false;
     if (!state.layers[place.category]) return false;
+    const category = categoryById(place.category);
+    const minZoom = category?.queries?.[0]?.minZoom ?? MIN_ZOOM;
+    if (zoom < minZoom) return false;
     return bounds.contains([place.lat, place.lon]);
   });
   return [...stops, ...others];
@@ -571,6 +574,10 @@ function visibleHazards() {
     if (hazard.category === "restricted_road" && hazard.tags.highway === "service" && zoom < 14) {
       return false;
     }
+    // A tilted driving view can see miles ahead. Keep bridge badges
+    // on the nearby road instead of letting them float in from far away.
+    const focus = state.driver || { lat: (bounds.getSouth() + bounds.getNorth()) / 2, lon: (bounds.getWest() + bounds.getEast()) / 2 };
+    if (hazard.category === "low_clearance" && metersBetween(focus, hazard) > 4500) return false;
     return bounds.contains([hazard.lat, hazard.lon]);
   });
 }

@@ -27,6 +27,7 @@ function stubStyle() {
       },
       { id: "waterway_river", type: "line", paint: { "line-color": "#a0c8f0" } },
       { id: "park", type: "fill", paint: { "fill-color": "#d8e8c8" } },
+      { id: "park_outline", type: "line", paint: { "line-color": "#c5dfc0" } },
       {
         id: "road_motorway_casing",
         type: "line",
@@ -108,6 +109,9 @@ test("commercial style turns land and water into a light driving theme", () => {
   const water = style.layers.find((layer) => layer.id === "water");
   assert.equal(background.paint["background-color"], MAP_THEME.land);
   assert.equal(water.paint["fill-color"], MAP_THEME.water);
+  assert.equal(style.layers.find((layer) => layer.id === "park").paint["fill-color"], MAP_THEME.land);
+  assert.equal(style.layers.find((layer) => layer.id === "park_outline").layout.visibility, "none");
+  assert.equal(water.paint["fill-outline-color"], MAP_THEME.water);
   assert.equal(MAP_THEME.land, "#f3f0e8");
   assert.equal(MAP_THEME.motorway, "#7a5fbf");
   assert.equal(style.layers.some((layer) => layer.id === "poi_r1"), false);
