@@ -1,6 +1,7 @@
 // Turn one OpenStreetMap element into a place, merge duplicates,
 // and decide what the popup card says.
 
+import { brandFor } from "./brands.js";
 import { categoryById, categoryFor, hazardIdsFor } from "./categories.js";
 import { DEDUPE_METERS } from "./config.js";
 import {
@@ -115,6 +116,12 @@ function labelOf(place) {
   return (place.tags.brand || place.tags.name || "").trim().toLowerCase();
 }
 
+function sameChain(a, b) {
+  const left = brandFor(a);
+  const right = brandFor(b);
+  return Boolean(left && right && left.id === right.id);
+}
+
 function namesConflict(a, b) {
   const left = labelOf(a);
   const right = labelOf(b);
@@ -155,7 +162,9 @@ export function dedupePlaces(places) {
     const limit = DEDUPE_METERS[place.category] ?? 40;
     const neighborIndex = kept.findIndex((other) => {
       if (other.category !== place.category) return false;
-      if (namesConflict(other, place)) return false;
+      // The same chain is often mapped twice under slightly different
+      // names, such as "Pilot" and "Pilot Travel Center".
+      if (namesConflict(other, place) && !sameChain(other, place)) return false;
       return metersBetween(other, place) <= limit;
     });
     if (neighborIndex === -1) {

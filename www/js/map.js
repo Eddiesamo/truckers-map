@@ -487,7 +487,12 @@ function createGlMarkerLayer(gl, whenReady) {
             event.stopPropagation();
             onSelect(place);
           });
-          const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          const marker = new maplibregl.Marker({
+            element: el,
+            anchor: "center",
+            pitchAlignment: "map",
+            rotationAlignment: "viewport",
+          })
             .setLngLat([lon, lat])
             .addTo(gl);
           markers.set(place.id, marker);

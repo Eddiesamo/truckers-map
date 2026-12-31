@@ -161,6 +161,23 @@ test("the unnamed pump beside Pilot merges into the named truck stop", () => {
   assert.equal(fuel[0].tags.hgv, "yes");
 });
 
+test("the same Pilot mapped under two names becomes one stop", () => {
+  const lot = elementToPlace({
+    type: "way",
+    id: 21,
+    center: { lat: 41.5, lon: -93.6 },
+    tags: { name: "Pilot Travel Center", brand: "Pilot", amenity: "fuel", hgv: "yes" },
+  });
+  const desk = elementToPlace({
+    type: "node",
+    id: 22,
+    lat: 41.5002,
+    lon: -93.6002,
+    tags: { name: "Pilot", brand: "Pilot", amenity: "fuel", hgv: "yes" },
+  });
+  assert.equal(dedupePlaces([lot, desk]).length, 1);
+});
+
 test("Love's and TA a few hundred meters apart stay separate", () => {
   const loves = elementToPlace({
     type: "way",
