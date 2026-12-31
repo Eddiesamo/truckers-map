@@ -20,6 +20,7 @@ const directions = document.querySelector("#details-directions");
 const links = document.querySelector("#details-links");
 const closeButton = document.querySelector("#details-close");
 const reportForm = document.querySelector("#details-report");
+const reportToggle = document.querySelector("#details-report-toggle");
 const scaleBox = document.querySelector("#details-scale");
 const scaleStatusEl = document.querySelector("#details-scale-status");
 const scaleWhenEl = document.querySelector("#details-scale-when");
@@ -57,6 +58,14 @@ reportForm?.addEventListener("submit", (event) => {
   });
 });
 
+reportToggle?.addEventListener("click", () => {
+  if (!reportForm) return;
+  const open = reportForm.hidden;
+  reportForm.hidden = !open;
+  reportToggle.setAttribute("aria-expanded", String(open));
+  reportToggle.textContent = open ? "Hide stop info" : "Update stop info";
+});
+
 document.querySelector("#details-scale-open")?.addEventListener("click", () => {
   if (currentPlace) onScale(currentPlace, "open");
 });
@@ -74,10 +83,18 @@ export function showDetails(place, closeHandler, navigateHandler, options = {}) 
   currentPlace = place;
   if (reportForm) {
     const stop = place.category === "truck_stop" || place.category === "parking";
-    reportForm.hidden = !stop;
+    const keepOpen = Boolean(options.keepReportOpen);
+    reportForm.hidden = !stop || !keepOpen;
+    if (reportToggle) {
+      reportToggle.hidden = !stop;
+      reportToggle.setAttribute("aria-expanded", String(stop && keepOpen));
+      reportToggle.textContent = stop && keepOpen ? "Hide stop info" : "Update stop info";
+    }
     if (dieselInput) dieselInput.value = options.dieselPrice || "";
     if (parkingInput) parkingInput.value = options.parkingSpaces || "";
     if (showerInput) showerInput.value = options.showers || "";
+  } else if (reportToggle) {
+    reportToggle.hidden = true;
   }
   if (scaleBox) {
     const scale = place.category === "weigh_station";
@@ -149,6 +166,12 @@ export function showDetails(place, closeHandler, navigateHandler, options = {}) 
 export function hideDetails() {
   if (root.hidden) return;
   root.hidden = true;
+  if (reportForm) reportForm.hidden = true;
+  if (reportToggle) {
+    reportToggle.hidden = true;
+    reportToggle.setAttribute("aria-expanded", "false");
+    reportToggle.textContent = "Update stop info";
+  }
   currentPlace = null;
   onClose();
   onClose = () => {};

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { areaDieselPrice, parseDieselPayload, regionForState } from "../www/js/diesel.js";
+import { areaDieselPrice, parseDieselPayload, regionForState, stateFromLatLon } from "../www/js/diesel.js";
 import { dieselLabel, formatReportAge, parkingLabel, scaleStatus } from "../www/js/reports.js";
 import { showerLabel, stopAmenities } from "../www/js/places.js";
 import { passByUpdate, SCALE_ENTER_METERS, SCALE_LEAVE_METERS } from "../www/js/scales.js";
@@ -14,6 +14,18 @@ test("Texas diesel uses the Gulf Coast weekly average", () => {
     { midwest: { price: 4.503, date: "2026-12-28" }, us: { price: 4.708 } }
   );
   assert.equal(price.price, 4.503);
+});
+
+test("a stop without a state tag still uses the regional diesel average", () => {
+  assert.equal(stateFromLatLon(41.5868, -93.625), "IA");
+  assert.equal(stateFromLatLon(32.7767, -96.797), "TX");
+  const table = {
+    midwest: { price: 4.503, date: "2026-12-28" },
+    "gulf-coast": { price: 4.21, date: "2026-12-28" },
+    us: { price: 4.708 },
+  };
+  assert.equal(areaDieselPrice({ lat: 41.5868, lon: -93.625, tags: {} }, table).price, 4.503);
+  assert.equal(areaDieselPrice({ lat: 32.7767, lon: -96.797, tags: {} }, table).price, 4.21);
 });
 
 test("diesel payload keeps the regional weekly prices", () => {
@@ -58,7 +70,7 @@ test("every truck stop card shows a shower line", () => {
   assert.equal(showerLabel({ showers: "no" }), "No showers");
   assert.equal(showerLabel({}), "");
   const amenities = stopAmenities({});
-  assert.equal(amenities.some((item) => item.label === "Showers not tagged"), true);
+  assert.equal(amenities.some((item) => item.label === "Showers unknown"), true);
 });
 
 test("a driver parking report beats a missing space count", () => {
@@ -69,4 +81,5 @@ test("a driver parking report beats a missing space count", () => {
     dieselLabel(place, { price: 4.5 }, { "stop/2": { dieselPrice: 4.29 } }).text,
     "Diesel $4.29"
   );
+  assert.equal(dieselLabel(place, { price: 4.5 }, {}).text, "Diesel $4.50 avg");
 });

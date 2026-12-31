@@ -287,10 +287,16 @@ export function stopAmenities(tags = {}) {
   const parking = tags.parking_label || (tags["capacity:hgv"] ? `${tags["capacity:hgv"]} truck spaces` : "");
   const diesel = tags.diesel_label || (tags["fuel:hgv_diesel"] === "yes" || tags["fuel:diesel"] === "yes" ? "Diesel" : "");
   return [
-    { label: parking || "Parking count not reported yet", on: Boolean(parking) },
-    { label: showers || "Showers not tagged", on: showers === "Showers" },
-    { label: diesel || "Diesel price not reported yet", on: Boolean(diesel) },
+    { label: parking || "Parking unknown", on: Boolean(parking) },
+    { label: showers || "Showers unknown", on: showers === "Showers" },
+    { label: diesel || "Diesel unknown", on: Boolean(diesel) },
   ];
+}
+
+export function nearbyStopBits({ distance, diesel, parking, showers } = {}) {
+  const bits = [distance, diesel, parking];
+  if (showers === "Showers" || showers === "No showers") bits.push(showers);
+  return bits.filter(Boolean);
 }
 
 export function nearestTruckStops(places, origin, limit = 5, maxMeters = 65000) {

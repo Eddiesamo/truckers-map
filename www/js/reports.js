@@ -107,7 +107,7 @@ export function dieselLabel(place, areaPrice, reports = loadReports()) {
     return { text: `Diesel ${formatMoney(report.dieselPrice)}`, kind: "driver" };
   }
   if (areaPrice?.price) {
-    return { text: `Area diesel ${formatMoney(areaPrice.price)}`, kind: "area" };
+    return { text: `Diesel ${formatMoney(areaPrice.price)} avg`, kind: "area" };
   }
   return { text: "", kind: "" };
 }
