@@ -146,8 +146,12 @@ async function createMapLibreMap(element, view) {
   // One mouse-wheel notch should move the map a useful step. The
   // default rate is too small, so zooming felt like holding still
   // and scrolling over and over.
-  gl.scrollZoom.setWheelZoomRate(1 / 100);
-  gl.scrollZoom.setZoomRate(1 / 30);
+  // Wheel zoom follows the mouse, so scrolling zooms toward the
+  // spot under the cursor instead of the middle of the screen.
+  gl.scrollZoom.setWheelZoomRate(1 / 70);
+  gl.scrollZoom.setZoomRate(1 / 40);
+  gl.dragPan.enable();
+  gl.scrollZoom.enable();
 
   let ready = false;
   const pending = [];
@@ -467,7 +471,7 @@ function createGlMarkerLayer(gl, whenReady) {
         for (const place of places) {
           const category = categoryById(place.category);
           if (!category) continue;
-          const [lat, lon] = spreadOut(place, drawn);
+          const [lat, lon] = [place.lat, place.lon];
           drawn.push({ lat, lon });
           keep.add(place.id);
           const existing = markers.get(place.id);
@@ -588,7 +592,7 @@ function createGlHazardLayer(gl, whenReady) {
           });
           markers.push(
             new maplibregl.Marker({ element: el, anchor: "center" })
-              .setLngLat([hazard.lon, hazard.lat + 0.00028])
+              .setLngLat([hazard.lon, hazard.lat])
               .addTo(gl)
           );
         }
@@ -1140,7 +1144,7 @@ function renderLeafletMarkers(layer, places, selectedId, onSelect) {
   for (const place of places) {
     const category = categoryById(place.category);
     if (!category) continue;
-    const [lat, lon] = spreadOut(place, drawn);
+    const [lat, lon] = [place.lat, place.lon];
     drawn.push({ lat, lon });
     const marker = L.marker([lat, lon], {
       icon: pinIcon(category, place, selectedId),

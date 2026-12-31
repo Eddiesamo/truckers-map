@@ -304,23 +304,33 @@ function recolorLand(layer) {
     setPaint(layer, "raster-contrast", 0.08);
     setPaint(layer, "raster-brightness-min", activeTheme === NIGHT_THEME ? 0.15 : 0.35);
   }
-  if (id === "park" || id === "landuse_pitch" || id === "landuse_track") {
-    setPaint(layer, "fill-color", activeTheme.park);
-    setPaint(layer, "fill-opacity", 0.9);
+  // Parks, woods, grass, and reservations blend into the land.
+  // Lakes stay blue, with no outline around the water.
+  if (
+    id === "park" ||
+    id === "landuse_pitch" ||
+    id === "landuse_track" ||
+    id === "landcover_wood" ||
+    id === "landcover_grass" ||
+    id === "landcover_wetland" ||
+    id === "landcover_ice" ||
+    id === "landcover_sand" ||
+    id.startsWith("landuse_")
+  ) {
+    setPaint(layer, "fill-color", activeTheme.land);
+    setPaint(layer, "fill-opacity", 1);
+    setPaint(layer, "fill-outline-color", activeTheme.land);
+    if (layer.paint?.["fill-pattern"]) delete layer.paint["fill-pattern"];
   }
-  if (id === "park_outline") setPaint(layer, "line-color", "#c5dfc0");
-  if (id === "landcover_wood") {
-    setPaint(layer, "fill-color", activeTheme.wood);
-    setPaint(layer, "fill-opacity", 0.75);
+  if (id === "park_outline") {
+    layer.layout = layer.layout || {};
+    layer.layout.visibility = "none";
   }
-  if (id === "landcover_grass" || id === "landcover_wetland") {
-    setPaint(layer, "fill-color", activeTheme.park);
-    setPaint(layer, "fill-opacity", 0.55);
+  if (id === "water") {
+    setPaint(layer, "fill-color", activeTheme.water);
+    setPaint(layer, "fill-outline-color", activeTheme.water);
+    setPaint(layer, "fill-antialias", false);
   }
-  if (id === "landcover_ice" || id === "landcover_sand") setPaint(layer, "fill-color", "#eef1e4");
-  if (id === "landuse_residential") setPaint(layer, "fill-color", activeTheme.landAlt);
-  if (id.startsWith("landuse_")) setPaint(layer, "fill-color", activeTheme.landAlt);
-  if (id === "water") setPaint(layer, "fill-color", activeTheme.water);
   // waterway_line_label is a symbol layer. Painting line-color on it
   // makes MapLibre reject the whole style and the map stays blank.
   if (id.startsWith("waterway") && layer.type === "line") {
