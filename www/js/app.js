@@ -223,7 +223,20 @@ function paintNearbyStops() {
   nearbyStops.hidden = hits.length === 0;
   if (hits.length && state.loading) {
     setStatus(`${hits.length} nearby stops · Loading parking and scales…`);
+  } else if (!state.loading) {
+    updateStatus();
   }
+}
+
+function nearbyStopCount() {
+  if (!state.driver || nav.isNavigating?.() || map.getZoom() < 9) return 0;
+  return nearestTruckStops(truckStopCatalog(), state.driver, 4).length;
+}
+
+function withNearbyStatus(text) {
+  const nearby = nearbyStopCount();
+  if (!nearby || /nearby/i.test(text)) return text;
+  return `${nearby} nearby stop${nearby === 1 ? "" : "s"} · ${text}`;
 }
 
 locateButton.addEventListener("click", () => {
@@ -855,8 +868,8 @@ function updateStatus() {
   if (areaIsTooWide(map.getZoom(), boundsToBbox(map.getBounds()))) {
     const stops = countVisible().truck_stop || 0;
     const scales = countVisible().weigh_station || 0;
-    if (scales) setStatus(`${stops} stops · ${scales} weigh station${scales === 1 ? "" : "s"}`);
-    else setStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales.");
+    if (scales) setStatus(withNearbyStatus(`${stops} stops · ${scales} weigh station${scales === 1 ? "" : "s"}`));
+    else setStatus(withNearbyStatus(stops ? `${stops} stops · Zoom in for parking and scales.` : "Zoom in for parking and scales."));
     return;
   }
   if (!Object.values(state.layers).some(Boolean)) {
@@ -875,7 +888,7 @@ function updateStatus() {
     if (!state.layers[category.id] || !counts[category.id]) continue;
     parts.push(`${counts[category.id]} ${statusWord(category, counts[category.id])}`);
   }
-  setStatus(parts.join(" · ") || "No truck stops in this view.");
+  setStatus(withNearbyStatus(parts.join(" · ") || "No truck stops in this view."));
 }
 
 function statusWord(category, count) {
